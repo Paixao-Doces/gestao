@@ -431,6 +431,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cu)!impo
 @media(max-width:899px){.sdot{display:inline-block;margin-right:10px}.top{justify-content:space-between}.sync b{display:none}.rerow{grid-template-columns:1fr 84px 44px}}
 .rerow select,.rerow input{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-height:44px;font-size:14px}
 .rerow select:focus,.rerow input:focus{outline:none;border-color:var(--cu);box-shadow:0 0 0 3px rgba(190,113,58,.22)}
+
+.ieB{background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:2px 0 12px}
+.offr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.offr:first-child{margin-top:10px}
+.offi{width:44px;height:44px;border-radius:8px;background:var(--surface);overflow:hidden;flex:none}.offi img{width:100%;height:100%;object-fit:cover;display:block}
+.ieL{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.ieL a{color:var(--wine);font-weight:600;text-decoration:underline;cursor:pointer}
+#ieFotoP .ph,#ieFotoP>*{width:56px;height:56px;border-radius:10px;object-fit:cover}
+#ieFotoP:empty{display:none}
 </style>
 <script>
 (function(){
@@ -1818,7 +1825,7 @@ function openItem(t,id){
   if(t==='m'){
     b+=`<div class="grid2"><div class="f"><label for="eDesc">Embalagem</label><input id="eDesc" value="${esc(it.emb.desc)}"></div><div class="f"><label for="ePeso">Conteúdo (${it.un})</label><input id="ePeso" type="number" value="${it.emb.peso}"></div></div>
     <div class="grid2"><div class="f"><label for="ePreco">Preço da embalagem (R$)</label><input id="ePreco" type="number" step="0.01" value="${it.emb.preco}"></div><div class="f"><label>Custo por ${it.un}</label><div id="eCusto" class="num" style="padding:10px 0;font-weight:700">R$ ${matCost(it).toLocaleString('pt-BR',{minimumFractionDigits:4,maximumFractionDigits:4})}</div></div></div>
-    <p class="hint">Estoque atual: ${num(it.estoque)} ${it.un}. Cada retirada acontece aos poucos, conforme as encomendas entram em produção.</p>
+    ${it.desc?`<p class="hint">${esc(it.desc)}</p>`:''}<p class="hint">Estoque atual: ${num(it.estoque)} ${it.un}. Cada retirada acontece aos poucos, conforme as encomendas entram em produção.</p>
     ${it.hist&&it.hist.length?`<p class="ph2">Histórico de preço</p>${it.hist.map(h=>`<div class="sumline"><span>${fmtD(h.d)}</span><span>${brl(h.p)}</span></div>`).join('')}`:''}
     <div class="f" style="margin-top:10px"><label for="eEntra">Registrar compra (quantidade que entrou, em ${it.un})</label><input id="eEntra" type="number" min="0" placeholder="Ex.: ${num(it.emb.peso)}"></div>
     <div class="f"><label for="eVal">Validade do lote (opcional)</label><input id="eVal" type="date" value="${it.val||''}"></div>`;
@@ -2164,7 +2171,12 @@ function openIE(t,id){
   IE={t,id:id||null,re:it&&it.receita?it.receita.map(x=>[x[0],x[1]]):[]};
   const v=(x,d='')=>esc(it&&it[x]!=null?it[x]:d);const nome={m:'matéria-prima',i:'intermediário',p:'produto'}[t];
   let b=`<div class="f"><label for="ieNome">Nome *</label><input id="ieNome" value="${v('nome')}" autocomplete="off"></div>`;
-  if(t==='m')b+=`<div class="f"><label for="ieCat">Categoria</label><select id="ieCat">${catsMat().map(c=>`<option ${it&&it.cat===c?'selected':''}>${esc(c)}</option>`).join('')}<option value="" ${it&&!it.cat?'selected':''}>Sem categoria</option></select></div><div class="grid2"><div class="f"><label for="ieUn">Unidade de medida</label><select id="ieUn"><option value="g" ${it&&(it.un==='un'||it.un==='ml')?'':'selected'}>Gramas (g)</option><option value="ml" ${it&&it.un==='ml'?'selected':''}>Mililitros (ml)</option><option value="un" ${it&&it.un==='un'?'selected':''}>Unidades (un)</option></select></div><div class="f"><label for="ieEmb">Embalagem (ex.: Pacote 1 kg)</label><input id="ieEmb" value="${esc(it?it.emb.desc:'')}"></div></div>
+  if(t==='m'){IE.foto=null;b+=`<div class="ieB"><p class="ph2" style="margin:0 0 4px">Buscar informações do produto</p><p class="hint" style="margin:0 0 8px">Procura nome, tamanho da embalagem e foto numa base aberta de produtos. Para o preço, use os links de pesquisa.</p>
+   <div style="display:flex;gap:8px"><input id="ieQ" value="${v('nome')}" placeholder="Ex.: leite condensado" aria-label="Produto a pesquisar" autocomplete="off" style="flex:1;min-width:0"><button class="btn sm" type="button" data-act="ie-busca">Buscar</button></div>
+   <div id="ieRes"></div>
+   <div class="ieL"><a id="ieLg" target="_blank" rel="noopener noreferrer">Fotos no Google</a><a id="ieLs" target="_blank" rel="noopener noreferrer">Preços no Google Shopping</a><a id="ieLm" target="_blank" rel="noopener noreferrer">Preços no Mercado Livre</a></div></div>
+   <div style="display:flex;gap:12px;align-items:center;margin:4px 0 10px"><div id="ieFotoP">${it?thumb(it):''}</div><div class="f" style="flex:1;margin:0"><label for="ieDescM">Descrição</label><input id="ieDescM" value="${v('desc')}" placeholder="Marca, tipo, observações" autocomplete="off"></div></div>`}
+  if(t==='m')b+=`<div class="f"><label for="ieCat">Categoria</label><select id="ieCat">${catsMat().map(c=>`<option ${it&&it.cat===c?'selected':''}>${esc(c)}</option>`).join('')}<option value="" ${!it||!it.cat?'selected':''}>Sem categoria</option></select></div><div class="grid2"><div class="f"><label for="ieUn">Unidade de medida</label><select id="ieUn"><option value="g" ${it&&(it.un==='un'||it.un==='ml')?'':'selected'}>Gramas (g)</option><option value="ml" ${it&&it.un==='ml'?'selected':''}>Mililitros (ml)</option><option value="un" ${it&&it.un==='un'?'selected':''}>Unidades (un)</option></select></div><div class="f"><label for="ieEmb">Embalagem (ex.: Pacote 1 kg)</label><input id="ieEmb" value="${esc(it?it.emb.desc:'')}"></div></div>
    <div class="grid2"><div class="f"><label for="iePeso">Conteúdo da embalagem *</label><input id="iePeso" type="number" min="0" step="any" inputmode="decimal" value="${it?it.emb.peso:''}"></div><div class="f"><label for="iePreco">Preço da embalagem (R$) *</label><input id="iePreco" type="number" min="0" step="0.01" inputmode="decimal" value="${it?it.emb.preco:''}"></div></div>
    <div class="grid2"><div class="f"><label for="ieEst">Estoque atual</label><input id="ieEst" type="number" min="0" step="any" inputmode="decimal" value="${it?it.estoque:0}"></div><div class="f"><label for="ieMin">Estoque mínimo</label><input id="ieMin" type="number" min="0" step="any" inputmode="decimal" value="${it?it.min:0}"></div></div>`;
   if(t==='i')b+=`<div class="grid2"><div class="f"><label for="ieRend">Rendimento de 1 lote (g) *</label><input id="ieRend" type="number" min="0" step="any" inputmode="decimal" value="${it?it.rend:''}"></div><div class="f"><label for="ieEst">Estoque atual (g)</label><input id="ieEst" type="number" min="0" step="any" inputmode="decimal" value="${it?it.estoque:0}"></div></div><div class="f"><label for="ieMin">Estoque mínimo (g)</label><input id="ieMin" type="number" min="0" step="any" inputmode="decimal" value="${it?it.min:0}"></div>`;
@@ -2174,8 +2186,8 @@ function openIE(t,id){
    <div id="iePW" ${it&&it.tipo==='pronta'?'':'hidden'}><div class="grid2"><div class="f"><label for="ieEst">Estoque atual</label><input id="ieEst" type="number" min="0" inputmode="numeric" value="${it&&it.estoque!=null?it.estoque:0}"></div><div class="f"><label for="ieMin">Mínimo</label><input id="ieMin" type="number" min="0" inputmode="numeric" value="${it&&it.min!=null?it.min:0}"></div></div><div class="f"><label for="ieAlvo">Meta de produção (alvo)</label><input id="ieAlvo" type="number" min="0" inputmode="numeric" value="${it&&it.alvo!=null?it.alvo:0}"></div></div>`;
   if(t!=='m')b+=`<p class="ph2" style="margin-top:12px">${t==='i'?'Receita (1 lote)':'Ficha técnica (1 unidade)'}</p><div id="ieRe"></div><button class="btn ghost sm" type="button" data-act="ie-radd">Adicionar ingrediente</button>`;
   b+=`<p class="err" id="ieErr" hidden></p>`;
-  openModal(it?'Editar '+nome:'Novo '+nome,b,`${it?`<button class="btn ghost" data-act="ie-del" type="button" style="margin-right:auto;color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ie-save" type="button">${it?'Salvar alterações':'Cadastrar'}</button>`);
-  if(t!=='m')ieRecipe();
+  openModal(it?'Editar '+nome:(t==='m'?'Nova ':'Novo ')+nome,b,`${it?`<button class="btn ghost" data-act="ie-del" type="button" style="margin-right:auto;color:var(--bad)">Excluir</button>`:''}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ie-save" type="button">${it?'Salvar alterações':'Cadastrar'}</button>`);
+  if(t!=='m')ieRecipe();else qLinks();
 }
 function usadoEm(t,id){
   const ref=(t==='m'?'m:':'i:')+id,u=[];
@@ -2189,7 +2201,7 @@ function saveIE(){
   const lista=t==='m'?MAT:t==='i'?INT:PROD;if(lista.some(x=>x.id!==IE.id&&x.nome.toLowerCase()===nome.toLowerCase()))return err('Já existe um item com esse nome.');
   let o=IE.id?lista.find(x=>x.id===IE.id):null;const novo=!o;if(novo)o={id:uid(),hue:Math.floor(Math.random()*360)};
   if(t==='m'){if(n('iePeso')<=0||n('iePreco')<=0)return err('Informe o conteúdo e o preço da embalagem.');
-    const ant=o.emb&&o.emb.preco;o.nome=nome;o.un=$('#ieUn').value;o.cat=$('#ieCat').value||undefined;o.emb={desc:$('#ieEmb').value.trim()||'Embalagem',peso:n('iePeso'),preco:n('iePreco')};o.estoque=n('ieEst');o.min=n('ieMin');
+    const ant=o.emb&&o.emb.preco;o.nome=nome;o.un=$('#ieUn').value;o.cat=$('#ieCat').value||undefined;if(IE.foto){o.foto=IE.foto;o.fotoKB=IE.fotoKB}o.desc=($('#ieDescM').value||'').trim()||undefined;o.emb={desc:$('#ieEmb').value.trim()||'Embalagem',peso:n('iePeso'),preco:n('iePreco')};o.estoque=n('ieEst');o.min=n('ieMin');
     if(ant!=null&&ant!==o.emb.preco)(o.hist=o.hist||[]).unshift({d:TODAY,p:ant})}
   else{
     const re=IE.re.filter(r=>r[0]&&Number(r[1])>0).map(r=>[r[0],Number(r[1])]);if(!re.length)return err('Adicione pelo menos um ingrediente com quantidade.');
@@ -2201,9 +2213,46 @@ function saveIE(){
   log((novo?'Cadastrou ':'Alterou ')+({m:'matéria-prima',i:'intermediário',p:'produto'}[t])+': '+nome);
   closeModal();ui.itemTab=t==='m'?'bruta':t==='i'?'inter':'pronto';render();toast(novo?'Item cadastrado.':'Alterações salvas.');
 }
+
+/* busca de produto: base aberta (Open Food Facts) + links de pesquisa */
+const OFF_S='https://search.openfoodfacts.org/search',OFF_P='https://world.openfoodfacts.org/api/v2/product/',OFFC={};
+function qLinks(){const e=$('#ieQ');if(!e)return;const q=e.value.trim(),enc=encodeURIComponent(q),L={ieLg:'https://www.google.com/search?tbm=isch&q='+enc,ieLs:'https://www.google.com/search?tbm=shop&q='+enc,ieLm:'https://lista.mercadolivre.com.br/'+q.split(/\s+/).map(encodeURIComponent).join('-')};Object.entries(L).forEach(([k,v])=>{const a=$('#'+k);if(a)a.href=v})}
+function offInfo(code){return OFFC[code]||(OFFC[code]=(async()=>{const u=new URL(OFF_P+encodeURIComponent(code)+'.json');u.searchParams.set('fields','product_name,brands,quantity,generic_name,image_front_small_url,image_front_url');const j=await(await fetch(u)).json();return j.product||{}})())}
+const offMarca=h=>[].concat(h.brands||[]).map(b=>String(b).replace(/^[a-z]{2}:/,'').replace(/^./,c=>c.toUpperCase())).join(', ');
+async function ieBuscar(){
+  const q=($('#ieQ').value||'').trim(),box=$('#ieRes');if(!q)return;box.innerHTML='<p class="hint">Buscando…</p>';
+  try{
+    const u=new URL(OFF_S);u.searchParams.set('q',q);u.searchParams.set('page_size','8');
+    const j=await(await fetch(u)).json();const hs=(j.hits||[]).filter(h=>h.product_name);
+    if(!hs.length){box.innerHTML='<p class="hint">Nada encontrado na base aberta. Use os links de pesquisa abaixo.</p>';return}
+    box.innerHTML=hs.map(h=>`<div class="offr" data-code="${esc(h.code)}"><div class="offi"></div><div style="flex:1;min-width:0"><b>${esc(h.product_name)}</b><div class="s hint" style="margin:0" data-q>${esc(offMarca(h))}</div></div><button class="btn ghost sm" type="button" data-act="ie-usar" data-code="${esc(h.code)}">Usar</button></div>`).join('');
+    hs.forEach(h=>offInfo(h.code).then(p=>{const r=box.querySelector(`.offr[data-code="${CSS.escape(h.code)}"]`);if(!r)return;
+      if(p.image_front_small_url)r.querySelector('.offi').innerHTML=`<img src="${esc(p.image_front_small_url)}" alt="" loading="lazy">`;
+      const q2=r.querySelector('[data-q]');q2.textContent=[offMarca(h),p.quantity].filter(Boolean).join(' · ')||'Sem detalhes'}).catch(()=>{}));
+  }catch(e){box.innerHTML='<p class="hint">Não foi possível consultar a base aberta agora. Use os links de pesquisa abaixo.</p>'}
+}
+async function ieUsar(code,btn){
+  btn.disabled=true;btn.textContent='Buscando…';
+  try{
+    const p=await offInfo(code),set=(id,v)=>{const e=$('#'+id);if(e&&v!=null&&v!=='')e.value=v};
+    if(!$('#ieNome').value.trim())set('ieNome',p.product_name);
+    set('ieDescM',[p.generic_name,[offMarca({brands:p.brands&&String(p.brands).split(',').map(x=>x.trim())}),p.quantity].filter(Boolean).join(' · ')].filter(Boolean).join(' - '));
+    const m=/([\d.,]+)\s*(kg|g|ml|l)\b/i.exec(p.quantity||'');
+    if(m){let n=parseFloat(m[1].replace(',','.')),u=m[2].toLowerCase();const un=$('#ieUn').value;
+      if(un==='g'&&(u==='kg'||u==='g'))n=u==='kg'?n*1000:n;else if(un==='ml'&&(u==='l'||u==='ml'))n=u==='l'?n*1000:n;else n=0;
+      if(n>0){set('iePeso',n);set('ieEmb','Embalagem '+p.quantity)}}
+    const iu=p.image_front_url||p.image_front_small_url;let foto=false;
+    if(iu){try{const bl=await(await fetch(iu)).blob();if(/^image\//.test(bl.type))await new Promise(ok=>compress(bl,(url,kb)=>{IE.foto=url;IE.fotoKB=kb;const f=$('#ieFotoP');if(f)f.innerHTML=`<img class="ph" src="${url}" alt="">`;foto=true;ok()}))}catch(e){}}
+    btn.textContent='Usado';toast(foto?'Dados e foto preenchidos. Confira e informe o preço.':'Dados preenchidos. Esse produto não tem foto na base.');
+  }catch(e){btn.disabled=false;btn.textContent='Usar';toast('Não foi possível buscar esse produto agora.')}
+}
+document.addEventListener('input',e=>{if(e.target.id==='ieQ')qLinks()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ieQ'){e.preventDefault();ieBuscar()}});
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
   if(k==='ie-new'){openIE(a.dataset.t)}
+  else if(k==='ie-busca'){ieBuscar()}
+  else if(k==='ie-usar'){ieUsar(a.dataset.code,a)}
   else if(k==='ie-edit'){const t=a.dataset.t,id=a.dataset.id;closeModal();openIE(t,id)}
   else if(k==='ie-save'){saveIE()}
   else if(k==='ie-radd'){const first=IE.t==='p'&&INT.length&&!MAT.length?'i:'+INT[0].id:MAT.length?'m:'+MAT[0].id:'';if(!first){toast('Cadastre uma matéria-prima antes.');return}IE.re.push([first,'']);ieRecipe()}
