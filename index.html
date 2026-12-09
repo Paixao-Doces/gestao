@@ -435,6 +435,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cu)!impo
 .ieB{background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:2px 0 12px}
 .offr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.offr:first-child{margin-top:10px}
 .offi{width:44px;height:44px;border-radius:8px;background:var(--surface);overflow:hidden;flex:none}.offi img{width:100%;height:100%;object-fit:cover;display:block}
+.rqbar{margin-bottom:12px}.rqt{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.rqt input[type=search],.rqt input:not([type]){flex:1;min-width:160px}.rqt select{max-width:240px}.rqk{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;cursor:pointer}
+.rqh,.rqr{display:grid;grid-template-columns:minmax(190px,2.2fr) minmax(130px,1.4fr) 92px 104px 92px 84px 96px;gap:8px;align-items:center}
+.rqh{padding:8px 12px;font:600 10.5px var(--fm);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rqr{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+.rqr label{display:block;margin:0}.rqr input{width:100%;padding:8px 9px;font-size:14px}.rqn{min-width:0}.rqn b{display:block;font-size:13.5px;line-height:1.25}.rqn span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.rqc{font:500 12px var(--fm);color:var(--muted)}.rql{display:none}
+@media(max-width:899px){.rqh{display:none}.rqr{grid-template-columns:1fr 1fr;gap:8px 10px}.rqn{grid-column:1/-1}.rql{display:block;font:600 10px var(--fm);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}.rqc{grid-column:1/-1}.rqr label:first-of-type{grid-column:1/-1}}
 .ieS{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.ieS input{flex:1;min-width:120px}.ieS .btn{white-space:nowrap}
 .ieL{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.ieL a{color:var(--wine);font-weight:600;text-decoration:underline;cursor:pointer}
 #ieFotoP .ph,#ieFotoP>*{width:56px;height:56px;border-radius:10px;object-fit:cover}
@@ -1807,7 +1814,8 @@ function gMetas(){
 /* ---- itens e custos ---- */
 function gItens(){
   const t=ui.itemTab||'bruta';
-  const tabs=`<div class="seg2">${[['bruta','Matéria-prima bruta'],['inter','Intermediária'],['pronto','Produto acabado']].map(([k,l])=>`<button data-act="itab" data-v="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const tabs=`<div class="seg2">${[['bruta','Matéria-prima bruta'],['rapido','Preencher rápido'],['inter','Intermediária'],['pronto','Produto acabado']].map(([k,l])=>`<button data-act="itab" data-v="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if(t==='rapido')return `<div class="pg"><div class="full" style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">${tabs}</div><div class="full">${rqHTML()}</div></div>`;
   let list='';
   if(t==='bruta')list=`<div class="f" style="margin:0 0 12px"><input id="itemQ" type="search" placeholder="Buscar matéria-prima ou categoria" aria-label="Buscar matéria-prima" value="${esc(ui.itemQ||'')}" autocomplete="off"></div><div id="itemList">${matListHTML()}</div>`;
   if(t==='inter')list=INT.map(i=>`<button class="icard" data-act="item" data-t="i" data-id="${i.id}">${thumb(i)}<div style="flex:1"><div class="t" style="font-weight:700">${esc(i.nome)}</div><div class="s hint" style="margin:0">Rende ${num(i.rend)} g · custo ${brl(intLote(i))} o lote · ${brl(intPerG(i)*1000)}/kg</div></div><div style="text-align:right"><b style="color:var(${i.estoque<=i.min?'--bad':'--ink'})">${num(i.estoque)} g</b><div class="s hint" style="margin:0">em estoque</div></div></button>`).join('');
@@ -1816,7 +1824,7 @@ function gItens(){
   const compras=MAT.filter(m=>lowM(m)||nec.includes(m.id)).map(m=>{const nn=necessidade().find(x=>x.m.id===m.id),alvo=Math.max(m.min*2,(nn?nn.q:0)),n=Math.max(1,Math.ceil((alvo-m.estoque)/m.emb.peso));return{m,n,custo:n*m.emb.preco,enc:!!nn}});
   const zap=compras.length?`Lista de compras Paixão Doces:\n`+compras.map(c=>`• ${c.n}× ${c.m.nome} (${c.m.emb.desc})`).join('\n'):'';
   if(!list)list=`<div class="card empty"><b>Nada cadastrado aqui ainda</b>Use o botão Novo item para começar.</div>`;
-  return `<div class="pg"><div class="full" style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">${tabs}<button class="btn sm" data-act="ie-new" data-t="${t==='bruta'?'m':t==='inter'?'i':'p'}" type="button">Novo item</button></div><div>${list}</div>
+  return `<div class="pg"><div class="full" style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">${tabs}<button class="btn sm" data-act="ie-new" data-t="${t==='bruta'||t==='rapido'?'m':t==='inter'?'i':'p'}" type="button">Novo item</button></div><div>${list}</div>
   <div><div class="card"><p class="ph2">Lista de compras</p>${compras.length?compras.map(c=>`<div class="li"><div><div class="t">${esc(c.m.nome)}${c.enc?' <span class="badge gold">encomenda</span>':''}</div><div class="s">tem ${num(c.m.estoque)} ${c.m.un}, mínimo ${num(c.m.min)}</div></div><div style="text-align:right"><b>${c.n}× ${esc(c.m.emb.desc)}</b><div class="s">${brl(c.custo)}</div></div></div>`).join('')+`<div class="li"><b>Total estimado</b><b>${brl(compras.reduce((s,c)=>s+c.custo,0))}</b></div><a class="btn wa block" style="margin-top:8px" target="_blank" rel="noopener" href="${waUrl('',zap)}">Enviar lista por WhatsApp</a>`:'<p class="hint">Nada abaixo do mínimo.</p>'}</div>
   <div class="card" style="margin-top:16px"><p class="ph2">Como o preço sugerido é calculado</p><p class="hint" style="margin:0">Ingredientes + perda de ${num(CFG.perda*100,1)}% + mão de obra e gás por unidade, dividido por (1 − taxa da maquininha ${num(CFG.maq*100,1)}% − margem alvo ${num(CFG.margem*100)}%).</p></div></div></div>`;
 }
@@ -2269,6 +2277,62 @@ document.addEventListener('change',async e=>{
   catch(e){scanMsg('Não foi possível ler a foto. Digite os números do código.')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ieCode'){e.preventDefault();porCodigo(e.target.value)}});
+
+/* preenchimento rápido de matérias-primas */
+const rqSem=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const rqFilt=()=>{const q=rqSem(ui.rqQ||'');return MAT.filter(m=>(!ui.rqCat||(m.cat||'')===ui.rqCat)&&(!ui.rqSemP||!(m.emb.preco>0))&&(!q||rqSem(m.nome).includes(q)))};
+const rqCusto=m=>m.emb.preco>0&&m.emb.peso>0?brl(matCost(m)*(m.un==='g'||m.un==='ml'?1000:1))+(m.un==='g'?'/kg':m.un==='ml'?'/L':'/un'):'—';
+function rqRow(m){
+  const f=(k,v,st,ph)=>`<input data-rq="${esc(m.id)}|${k}" type="text" ${k==='desc'?'':'inputmode="decimal" autocomplete="off"'} value="${v==null?'':esc(v)}" ${ph?`placeholder="${ph}"`:''} aria-label="${esc(m.nome)}: ${k}">`;
+  return `<div class="rqr" data-rid="${esc(m.id)}"><div class="rqn"><b>${esc(m.nome)}</b><span>${esc(m.cat||'Sem categoria')}</span></div>
+  <label><span class="rql">Embalagem</span>${f('desc',m.emb.desc,0,'Ex.: Pacote 1 kg')}</label>
+  <label><span class="rql">Conteúdo (${m.un})</span>${f('peso',m.emb.peso)}</label>
+  <label><span class="rql">Preço (R$)</span>${f('preco',m.emb.preco>0?m.emb.preco:'',0,'0,00')}</label>
+  <label><span class="rql">Estoque (${m.un})</span>${f('estoque',m.estoque||'',0,'0')}</label>
+  <label><span class="rql">Mínimo (${m.un})</span>${f('min',m.min||'',0,'0')}</label>
+  <div class="rqc"><span class="rql">Custo</span><span data-rc>${rqCusto(m)}</span></div></div>`;
+}
+function rqCount(){const sem=MAT.filter(m=>!(m.emb.preco>0)).length;return `${rqFilt().length} de ${MAT.length} itens · <b>${sem}</b> sem preço`}
+function rqList(){const l=rqFilt();return l.length?l.map(rqRow).join(''):'<div class="card empty"><b>Nenhum item aqui</b>Ajuste a busca ou o filtro.</div>'}
+function rqHTML(){
+  return `<div class="card rqbar"><p class="hint" style="margin:0 0 10px">Preencha embalagem, preço e estoque direto na lista. Cada campo é salvo ao sair dele, e Enter passa para o item de baixo.</p>
+  <div class="rqt"><input id="rqQ" type="search" placeholder="Buscar item" aria-label="Buscar item" value="${esc(ui.rqQ||'')}" autocomplete="off">
+  <select id="rqCat" aria-label="Categoria"><option value="">Todas as categorias</option>${catsMat().map(c=>`<option value="${esc(c)}" ${ui.rqCat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <label class="rqk"><input type="checkbox" id="rqSemP" ${ui.rqSemP?'checked':''}> Só sem preço</label><span class="hint" id="rqN" style="margin:0 0 0 auto">${rqCount()}</span></div>
+  <div class="rqt" style="margin-top:10px"><input id="rqNovo" placeholder="Adicionar item novo: digite o nome e tecle Enter" aria-label="Nome do novo item" autocomplete="off" style="flex:2">
+  <select id="rqNCat" aria-label="Categoria do novo item">${catsMat().map(c=>`<option>${esc(c)}</option>`).join('')}</select><select id="rqNUn" aria-label="Unidade"><option value="g">Gramas</option><option value="ml">Mililitros</option><option value="un">Unidades</option></select><button class="btn sm" type="button" data-act="rq-add">Adicionar</button></div></div>
+  <div class="rqh"><span>Item</span><span>Embalagem</span><span>Conteúdo</span><span>Preço (R$)</span><span>Estoque</span><span>Mínimo</span><span>Custo</span></div><div id="rqList">${rqList()}</div>`;
+}
+function rqRefresh(){const l=$('#rqList');if(l)l.innerHTML=rqList();const n=$('#rqN');if(n)n.innerHTML=rqCount()}
+document.addEventListener('input',e=>{if(e.target.id==='rqQ'){ui.rqQ=e.target.value;rqRefresh()}});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='rqCat'){ui.rqCat=t.value;rqRefresh();return}
+  if(t.id==='rqSemP'){ui.rqSemP=t.checked;rqRefresh();return}
+  if(!t.dataset||!t.dataset.rq)return;
+  const [id,k]=t.dataset.rq.split('|'),m=mat(id);if(!m)return;
+  const n=Math.max(0,Number(String(t.value).replace(',','.'))||0);
+  if(k==='desc')m.emb.desc=t.value.trim()||'Embalagem';
+  else if(k==='peso'){if(n<=0){t.value=m.emb.peso;toast('O conteúdo precisa ser maior que zero.');return}m.emb.peso=n}
+  else if(k==='preco'){const ant=m.emb.preco;if(ant>0&&ant!==n&&n>0)(m.hist=m.hist||[]).unshift({d:TODAY,p:ant});m.emb.preco=n}
+  else if(k==='estoque')m.estoque=n;else if(k==='min')m.min=n;
+  log('Alterou matéria-prima: '+m.nome);scheduleSave();
+  const r=t.closest('.rqr'),c=r&&r.querySelector('[data-rc]');if(c)c.textContent=rqCusto(m);
+  const nn=$('#rqN');if(nn)nn.innerHTML=rqCount();
+});
+document.addEventListener('keydown',e=>{
+  const t=e.target;
+  if(e.key==='Enter'&&t.dataset&&t.dataset.rq){e.preventDefault();t.dispatchEvent(new Event('change',{bubbles:true}));const k=t.dataset.rq.split('|')[1],r=t.closest('.rqr'),nx=r&&r.nextElementSibling;const i=nx&&nx.querySelector(`[data-rq$="|${k}"]`);if(i){i.focus();i.select&&i.select()}}
+  if(e.key==='Enter'&&t.id==='rqNovo'){e.preventDefault();rqAdd()}
+});
+function rqAdd(){
+  const nome=($('#rqNovo').value||'').trim();if(!nome){toast('Digite o nome do item.');return}
+  if(MAT.some(x=>x.nome.toLowerCase()===nome.toLowerCase())){toast('Já existe um item com esse nome.');return}
+  const un=$('#rqNUn').value,cat=$('#rqNCat').value;
+  const m={id:uid(),nome,cat,un,emb:{desc:un==='un'?'Unidade':un==='ml'?'Embalagem 1 L':'Pacote 1 kg',peso:un==='un'?1:1000,preco:0},estoque:0,min:0,hue:Math.floor(Math.random()*360)};
+  MAT.push(m);log('Cadastrou matéria-prima: '+nome);ui.rqQ=nome;ui.rqCat='';ui.rqSemP=false;render();toast('Item adicionado. Preencha o preço.');
+  setTimeout(()=>{const i=document.querySelector(`[data-rq="${m.id}|preco"]`);if(i)i.focus()},50);
+}
 async function ieUsar(code,btn){
   btn.disabled=true;btn.textContent='Buscando…';
   try{
@@ -2291,6 +2355,7 @@ document.addEventListener('click',e=>{
   if(k==='ie-new'){openIE(a.dataset.t)}
   else if(k==='ie-busca'){ieBuscar()}
   else if(k==='ie-usar'){ieUsar(a.dataset.code,a)}
+  else if(k==='rq-add'){rqAdd()}
   else if(k==='ie-code'){porCodigo(($('#ieCode')||{}).value)}
   else if(k==='ie-edit'){const t=a.dataset.t,id=a.dataset.id;closeModal();openIE(t,id)}
   else if(k==='ie-save'){saveIE()}
