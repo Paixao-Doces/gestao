@@ -435,6 +435,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cu)!impo
 .ieB{background:var(--gold-soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:2px 0 12px}
 .offr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.offr:first-child{margin-top:10px}
 .offi{width:44px;height:44px;border-radius:8px;background:var(--surface);overflow:hidden;flex:none}.offi img{width:100%;height:100%;object-fit:cover;display:block}
+.ieS{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.ieS input{flex:1;min-width:120px}.ieS .btn{white-space:nowrap}
 .ieL{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.ieL a{color:var(--wine);font-weight:600;text-decoration:underline;cursor:pointer}
 #ieFotoP .ph,#ieFotoP>*{width:56px;height:56px;border-radius:10px;object-fit:cover}
 #ieFotoP:empty{display:none}
@@ -2173,6 +2174,8 @@ function openIE(t,id){
   let b=`<div class="f"><label for="ieNome">Nome *</label><input id="ieNome" value="${v('nome')}" autocomplete="off"></div>`;
   if(t==='m'){IE.foto=null;b+=`<div class="ieB"><p class="ph2" style="margin:0 0 4px">Buscar informações do produto</p><p class="hint" style="margin:0 0 8px">Procura nome, tamanho da embalagem e foto numa base aberta de produtos. Para o preço, use os links de pesquisa.</p>
    <div style="display:flex;gap:8px"><input id="ieQ" value="${v('nome')}" placeholder="Ex.: leite condensado" aria-label="Produto a pesquisar" autocomplete="off" style="flex:1;min-width:0"><button class="btn sm" type="button" data-act="ie-busca">Buscar</button></div>
+   <div class="ieS"><label class="btn ghost sm" for="ieFoto">Ler código de barras (foto)</label><input id="ieFoto" type="file" accept="image/*" capture="environment" hidden><input id="ieCode" inputmode="numeric" placeholder="ou digite o código" aria-label="Código de barras" autocomplete="off"><button class="btn ghost sm" type="button" data-act="ie-code">Buscar código</button></div>
+   <p class="hint" id="ieScanMsg" style="margin:6px 0 0" hidden></p>
    <div id="ieRes"></div>
    <div class="ieL"><a id="ieLg" target="_blank" rel="noopener noreferrer">Fotos no Google</a><a id="ieLs" target="_blank" rel="noopener noreferrer">Preços no Google Shopping</a><a id="ieLm" target="_blank" rel="noopener noreferrer">Preços no Mercado Livre</a></div></div>
    <div style="display:flex;gap:12px;align-items:center;margin:4px 0 10px"><div id="ieFotoP">${it?thumb(it):''}</div><div class="f" style="flex:1;margin:0"><label for="ieDescM">Descrição</label><input id="ieDescM" value="${v('desc')}" placeholder="Marca, tipo, observações" autocomplete="off"></div></div>`}
@@ -2231,6 +2234,41 @@ async function ieBuscar(){
       const q2=r.querySelector('[data-q]');q2.textContent=[offMarca(h),p.quantity].filter(Boolean).join(' · ')||'Sem detalhes'}).catch(()=>{}));
   }catch(e){box.innerHTML='<p class="hint">Não foi possível consultar a base aberta agora. Use os links de pesquisa abaixo.</p>'}
 }
+
+/* leitura do código de barras por foto */
+let ZXL=null;
+function carregarZX(){return window.ZXing?Promise.resolve():(ZXL=ZXL||new Promise((ok,no)=>{const e=document.createElement('script');e.src='zxing.min.js';e.onload=ok;e.onerror=()=>{ZXL=null;no(new Error('zx'))};document.head.appendChild(e)}))}
+async function lerCodigo(file){
+  const bmp=await createImageBitmap(file),mx=1600,k=Math.min(1,mx/Math.max(bmp.width,bmp.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+  if('BarcodeDetector' in window){try{const d=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});const r=await d.detect(cv);if(r.length)return r[0].rawValue}catch(e){}}
+  await carregarZX();
+  const Z=window.ZXing,hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E]);
+  const rd=new Z.MultiFormatReader();rd.setHints(hints);
+  for(const ang of [0,90,270,180]){
+    const c2=document.createElement('canvas'),sw=ang%180;c2.width=sw?cv.height:cv.width;c2.height=sw?cv.width:cv.height;const x=c2.getContext('2d');x.translate(c2.width/2,c2.height/2);x.rotate(ang*Math.PI/180);x.drawImage(cv,-cv.width/2,-cv.height/2);
+    const lum=new Z.HTMLCanvasElementLuminanceSource(c2);
+    try{return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum))).getText()}catch(e){}
+    try{return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(lum.invert()))).getText()}catch(e){}
+  }
+  return null;
+}
+const scanMsg=t=>{const m=$('#ieScanMsg');if(m){m.textContent=t||'';m.hidden=!t}};
+async function porCodigo(code){
+  code=String(code||'').replace(/\D/g,'');if(code.length<8){scanMsg('Digite o código completo (8 a 13 números).');return}
+  const c=$('#ieCode');if(c)c.value=code;scanMsg('Procurando o código '+code+'…');
+  try{
+    const p=await offInfo(code);
+    if(!p||!p.product_name){scanMsg('Código '+code+' não encontrado na base aberta. Tente a busca por nome ou os links de pesquisa.');return}
+    scanMsg('');await ieUsar(code,{})
+  }catch(e){scanMsg('Não foi possível consultar a base agora.')}
+}
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='ieFoto'||!e.target.files[0])return;const f=e.target.files[0];e.target.value='';scanMsg('Lendo o código de barras…');
+  try{const c=await lerCodigo(f);if(!c){scanMsg('Não consegui ler o código. Aproxime, deixe o código reto e bem iluminado, ou digite os números.');return}await porCodigo(c)}
+  catch(e){scanMsg('Não foi possível ler a foto. Digite os números do código.')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ieCode'){e.preventDefault();porCodigo(e.target.value)}});
 async function ieUsar(code,btn){
   btn.disabled=true;btn.textContent='Buscando…';
   try{
@@ -2253,6 +2291,7 @@ document.addEventListener('click',e=>{
   if(k==='ie-new'){openIE(a.dataset.t)}
   else if(k==='ie-busca'){ieBuscar()}
   else if(k==='ie-usar'){ieUsar(a.dataset.code,a)}
+  else if(k==='ie-code'){porCodigo(($('#ieCode')||{}).value)}
   else if(k==='ie-edit'){const t=a.dataset.t,id=a.dataset.id;closeModal();openIE(t,id)}
   else if(k==='ie-save'){saveIE()}
   else if(k==='ie-radd'){const first=IE.t==='p'&&INT.length&&!MAT.length?'i:'+INT[0].id:MAT.length?'m:'+MAT[0].id:'';if(!first){toast('Cadastre uma matéria-prima antes.');return}IE.re.push([first,'']);ieRecipe()}
