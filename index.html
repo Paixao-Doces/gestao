@@ -2076,7 +2076,7 @@ function showApp(){$('#splash').hidden=true;$('#login').hidden=true;$('#gestao')
 function splash(t){$('#login').hidden=true;$('#splash').hidden=false;$('#spT').textContent=t||'Carregando…'}
 const erroLogin=c=>({'auth/invalid-credential':'E-mail ou senha incorretos.','auth/invalid-email':'Digite um e-mail válido.','auth/user-disabled':'Este acesso foi desativado.','auth/too-many-requests':'Muitas tentativas. Aguarde alguns minutos e tente de novo.','auth/network-request-failed':'Sem conexão com a internet.'}[c]||'Não foi possível entrar. Tente novamente.');
 function wipeSample(){
-  [PED,COMPRAS,PERDAS,VENDAS,OPS,CL].forEach(a=>a.length=0);Object.keys(CAD).forEach(k=>delete CAD[k]);Object.keys(GOALS).forEach(k=>delete GOALS[k]);LOG.length=0;SEQ=0;FISC.retro={};
+  [PED,COMPRAS,PERDAS,VENDAS,OPS,CL,DATAS].forEach(a=>a.length=0);Object.keys(CAD).forEach(k=>delete CAD[k]);Object.keys(GOALS).forEach(k=>delete GOALS[k]);LOG.length=0;SEQ=0;FISC.retro={};
   MAT.forEach(m=>{m.estoque=0;delete m.hist;delete m.val});INT.forEach(i=>{i.estoque=0});PROD.forEach(p=>{if(p.tipo==='pronta')p.estoque=0});
 }
 function startData(){
