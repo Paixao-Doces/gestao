@@ -17,6 +17,13 @@ body{background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--fb);-webkit-fon
 h1,h2,h3{font-family:var(--fd);margin:0;letter-spacing:-.01em;text-wrap:balance}
 button,input,select,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* sidebar fixa; sem barra superior no desktop */
+.sb-search{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 12px 12px;padding:9px 10px;background:rgba(250,238,216,.07);border:1px solid rgba(250,238,216,.16);border-radius:8px;color:#E8D8BF;font:500 12px var(--fb);cursor:pointer}
+.sb-search kbd{font:400 10px var(--fm);color:#A58B72}
+.sb-foot .pbtn{margin:0 0 10px;width:100%;background:transparent;color:#FAEED8;border:1px solid rgba(250,238,216,.25);border-radius:8px;padding:8px;font-weight:600;font-size:12.5px;cursor:pointer}
+@media(min-width:900px){.top{display:none!important}.sim{padding-left:240px}.sidebar{position:fixed!important;left:0;top:0;bottom:0;height:auto!important;z-index:20}.main{margin-left:232px}.app{display:block}}
+@media(max-width:899px){.sb-search,.sb-foot .pbtn{display:none}}
 </style>
 <script src="jspdf.min.js"></script>
 <script src="fb.bundle.js"></script>
@@ -963,7 +970,7 @@ function renderGestao(){
   const fn={hoje:gHoje,enc:gEnc,prod:gProducao,entregas:gEntregas,cal:gCal,clientes:gClientes,prog:gProgramacao,orc:gOrcamentos,estrategia:gEstrategia,indic:gIndicadores,metas:gMetas,caixa:gCaixa,itens:gItens,taxas:gTaxas,msgs:gMsgs,rel:gRel,fiscal:gFiscal,auditoria:gAuditoria,config:gConfig}[cur[0]];
   const head=`<div class="pagehead"><div class="eb">${cur[2]}</div><h2>${cur[3]}</h2><div class="desc">${cur[4]}</div></div>`;
   const dt=dd(TODAY).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  $('#gestao').innerHTML=`<div class="app"><aside class="sidebar"><div class="sb-brand"><img class="sb-logo" src="${LOGO.full}" alt="Paixão Doces, confeitaria artesanal"><div class="sub">Gestão de encomendas</div></div><nav class="nav" aria-label="Seções">${nav}</nav><div class="sb-foot">${userChip()}</div></aside><main class="main${changed?' anim':''}"><div class="datebar"><span><b>PAIXÃO DOCES</b> · Gestão</span><button class="kbar" data-act="cmdk" aria-label="Buscar ou ir para">Buscar ou ir para… <kbd>Ctrl K</kbd></button><span class="dtr">${syncHTML()}<span>${dt}</span></span></div>${head}${fn()}</main>${['hoje','orc','enc'].includes(ui.gTab)?`<button class="fab" data-act="orc-novo" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>${ui.gTab==='enc'?'Nova encomenda':'Novo orçamento'}</span></button>`:''}<nav class="dock" aria-label="Navegação principal">${DOCK.map(([k,l,ic])=>`<button data-act="${k==='menu'?'menu':'gtab'}" data-v="${k}" class="${ui.gTab===k?'on':''}">${ic}<span>${l}</span></button>`).join('')}</nav></div>`;
+  $('#gestao').innerHTML=`<div class="app"><aside class="sidebar"><div class="sb-brand"><img class="sb-logo" src="${LOGO.full}" alt="Paixão Doces, confeitaria artesanal"><div class="sub">Gestão de encomendas</div></div><button class="sb-search" data-act="cmdk" type="button">Buscar ou ir para… <kbd>Ctrl K</kbd></button><nav class="nav" aria-label="Seções">${nav}</nav><div class="sb-foot">${syncHTML()}${userChip()}</div></aside><main class="main${changed?' anim':''}">${head}${fn()}</main>${['hoje','orc','enc'].includes(ui.gTab)?`<button class="fab" data-act="orc-novo" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>${ui.gTab==='enc'?'Nova encomenda':'Novo orçamento'}</span></button>`:''}<nav class="dock" aria-label="Navegação principal">${DOCK.map(([k,l,ic])=>`<button data-act="${k==='menu'?'menu':'gtab'}" data-v="${k}" class="${ui.gTab===k?'on':''}">${ic}<span>${l}</span></button>`).join('')}</nav></div>`;
   if(changed)tickerRun();
   $$('[data-taxa]',$('#gestao')).forEach(recalcTaxa);
 }
