@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Só os e-mails da equipe podem ler e gravar.
+    function equipe() {
+      return request.auth != null
+        && request.auth.token.email in ['confeitariapaixaodoces@gmail.com'];
+    }
+    match /dados/{doc} {
+      allow read, write: if equipe();
+    }
+    // Registro de alterações: pode criar e ler, nunca editar nem apagar.
+    match /auditoria/{doc} {
+      allow read, create: if equipe();
+      allow update, delete: if false;
+    }
+  }
+}
