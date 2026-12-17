@@ -2467,12 +2467,14 @@ function vdMsgTxt(o){
   if(o.end)t+=`Endereço de entrega: ${o.end}\n`;
   return t+`\nAgradecemos a preferência e a confiança na Paixão Doces.`;
 }
-function vdMsgOpen(o){
+function vdMsgOpen(o,idx){
+  o={...o};ui.vmO=o;ui.vmIdx=idx;ui.vmBase=o.valor-(o.taxa||0);ui.vmTx0=o.taxa||0;
   const txt=vdMsgTxt(o);
-  openModal('Mensagem do pedido',`<p style="margin-top:0">Resumo com os valores${o.taxa>0?' e a taxa de entrega':''}. Edite como quiser antes de enviar.</p><div class="f"><label for="vmTxt">Mensagem</label><textarea id="vmTxt" rows="12" data-tel="${esc(o.tel||'')}">${esc(txt)}</textarea></div><p class="hint">Ao tocar em enviar, o WhatsApp abre com o texto pronto${o.tel?' para '+esc(o.tel):''}.</p>`,
-  `<button class="btn ghost" data-act="close">Fechar</button><a id="vmWa" class="btn wa" target="_blank" rel="noopener" href="${waUrl(o.tel,txt)}">Enviar pelo WhatsApp</a>`);
+  openModal('Mensagem do pedido',`<p style="margin-top:0">Resumo com os valores e a taxa de entrega. Confira a taxa abaixo; o texto se atualiza sozinho. Edite como quiser antes de enviar.</p><div class="f"><label for="vmTx">Taxa de entrega (R$)</label><input id="vmTx" inputmode="decimal" placeholder="0 se não houver entrega" value="${o.taxa?String(o.taxa).replace('.',','):''}" autocomplete="off"></div><div class="f"><label for="vmTxt">Mensagem</label><textarea id="vmTxt" rows="12" data-tel="${esc(o.tel||'')}">${esc(txt)}</textarea></div><p class="hint">Ao tocar em enviar, o WhatsApp abre com o texto pronto${o.tel?' para '+esc(o.tel):''}.</p>`,
+  `<button class="btn ghost" data-act="close">Fechar</button>${idx!=null?`<button class="btn ghost" data-act="vd-msg-save" id="vmSave" hidden>Salvar taxa na venda</button>`:''}<a id="vmWa" class="btn wa" target="_blank" rel="noopener" href="${waUrl(o.tel,txt)}">Enviar pelo WhatsApp</a>`);
 }
-document.addEventListener('input',e=>{if(e.target.id==='vmTxt'){const l=$('#vmWa');if(l)l.href=waUrl(e.target.dataset.tel,e.target.value)}});
+document.addEventListener('input',e=>{if(e.target.id==='vmTx'&&ui.vmO){const f=Number(String(e.target.value).replace(',','.'))||0,o=ui.vmO;o.taxa=f>0?f:0;o.valor=ui.vmBase+o.taxa;const t=$('#vmTxt');t.value=vdMsgTxt(o);const l=$('#vmWa');if(l)l.href=waUrl(t.dataset.tel,t.value);const sv=$('#vmSave');if(sv)sv.hidden=(o.taxa===ui.vmTx0)}
+  if(e.target.id==='vmTxt'){const l=$('#vmWa');if(l)l.href=waUrl(e.target.dataset.tel,e.target.value)}});
 function vdTot(){const t=$('#vdTot');if(t)t.textContent=brl(vdTotal())}
 function vdCliReg(nome,tel,end){if(!nome)return;const c=cad(nome);c.reg=true;if(tel&&!c.tel)c.tel=tel;if(end&&!(c.end||[]).includes(end))(c.end=c.end||[]).push(end)}
 function vdLancar(){
@@ -2519,7 +2521,8 @@ document.addEventListener('click',e=>{
   else if(k==='vd-p'||k==='vd-m'){const vd=vdSt(),id=a.dataset.id,n=Math.max(0,(vd.q[id]||0)+(k==='vd-p'?1:-1));vd.q[id]=n;const e2=$('#vq_'+id);if(e2)e2.textContent=n;vdTot()}
   else if(k==='vd-lancar'){vdLancar()}
   else if(k==='vd-chip'){const vd=vdSt();vd.od=a.dataset.n;vd.ov=a.dataset.v;const o1=$('#vdOd'),o2=$('#vdOv');if(o1)o1.value=vd.od;if(o2){o2.value=vd.ov;o2.focus()}vdTot()}
-  else if(k==='vd-msg'){const v=VENDAS[Number(a.dataset.i)];if(v)vdMsgOpen(v)}
+  else if(k==='vd-msg'){const v=VENDAS[Number(a.dataset.i)];if(v)vdMsgOpen(v,Number(a.dataset.i))}
+  else if(k==='vd-msg-save'){const v=VENDAS[ui.vmIdx],o=ui.vmO;if(!v||!o)return;v.valor=ui.vmBase+(o.taxa||0);o.taxa>0?v.taxa=o.taxa:delete v.taxa;log(`Venda editada: taxa de entrega ${brl(o.taxa||0)}`);closeModal();render();toast('Taxa de entrega salva na venda.')}
   else if(k==='vd-msg-form'){const vd=vdSt(),it=vdItens(),ov=Number(String(vd.ov).replace(',','.'))||0;if(!it.length&&!ov){toast('Informe o que foi vendido e o valor para gerar a mensagem.');return}
     vdMsgOpen({cliente:vd.cli,tel:vd.tel,end:vd.end,itens:it,rap:ov?{nome:vd.od.trim()||'Outro item',valor:ov}:null,taxa:vdTx(),valor:vdTotal(),forma:vd.forma})}
   else if(k==='voltar'){voltarEtapa(a.dataset.id)}
