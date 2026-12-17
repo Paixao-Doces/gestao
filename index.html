@@ -2420,7 +2420,8 @@ const VCANAIS=['Delivery','Balcão','Feira','WhatsApp','Outro'];
 const vdSt=()=>ui.vd=ui.vd||{q:{},canal:'Delivery',forma:'Pix',d:TODAY,od:'',ov:''};
 const vdItens=()=>PROD.filter(p=>p.delivery&&(vdSt().q[p.id]||0)>0).map(p=>({id:p.id,nome:p.nome,qtd:vdSt().q[p.id],preco:p.preco}));
 const vdHist=()=>{const m={};for(let i=VENDAS.length-1;i>=0;i--){const r=VENDAS[i].rap;if(r&&r.nome){const k=r.nome.toLowerCase();if(!m[k])m[k]={nome:r.nome,valor:r.valor,n:0}}}VENDAS.forEach(v=>{const r=v.rap;if(r&&r.nome)m[r.nome.toLowerCase()].n++});return Object.values(m).sort((a,b)=>b.n-a.n).slice(0,8)};
-const vdTotal=()=>vdItens().reduce((s,i)=>s+i.qtd*i.preco,0)+(Number(vdSt().ov)||0);
+const vdTx=()=>Number(String(vdSt().tx||'').replace(',','.'))||0;
+const vdTotal=()=>vdItens().reduce((s,i)=>s+i.qtd*i.preco,0)+(Number(vdSt().ov)||0)+vdTx();
 function gVendas(){
   const vd=vdSt(),dp=PROD.filter(p=>p.delivery),mes=vd.d.slice(0,7);
   const dia=VENDAS.map((v,i)=>({...v,i})).filter(v=>v.d===vd.d),totDia=dia.reduce((s,v)=>s+v.valor,0);
@@ -2438,9 +2439,10 @@ function gVendas(){
     <div class="f" style="margin:0 0 8px"><label for="vdOd">O que foi vendido</label><div style="display:grid;grid-template-columns:1fr 130px;gap:8px"><input id="vdOd" list="vdHist" placeholder="Ex.: 12 brigadeiros, fatia de bolo" aria-label="O que foi vendido" value="${esc(vd.od)}" autocomplete="off"><input id="vdOv" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor da venda" value="${esc(vd.ov)}" autocomplete="off"></div><datalist id="vdHist">${vdHist().map(h=>`<option value="${esc(h.nome)}">`).join('')}</datalist></div>
     ${vdHist().length?`<div class="vdc"><span class="hint">Vendidos antes (toque para repetir):</span>${vdHist().map(h=>`<button type="button" data-act="vd-chip" data-n="${esc(h.nome)}" data-v="${h.valor}">${esc(h.nome)} · ${brl(h.valor)}</button>`).join('')}</div>`:'<p class="hint" style="margin:0">Digite o que vendeu e o valor total. Não precisa cadastrar nada antes: o app lembra do que você já lançou e sugere da próxima vez.</p>'}
     ${dp.length?`<p class="ph2" style="margin:16px 0 4px">Produtos fixos</p>`+dp.map(p=>`<div class="vdr"><div style="min-width:0"><b>${esc(p.nome)}</b><div class="s hint" style="margin:0">${brl(p.preco)}</div></div><div class="vds"><button type="button" class="btn ghost sm" data-act="vd-m" data-id="${p.id}" aria-label="Menos um">−</button><b class="num" id="vq_${p.id}">${vd.q[p.id]||0}</b><button type="button" class="btn ghost sm" data-act="vd-p" data-id="${p.id}" aria-label="Mais um">+</button></div></div>`).join(''):''}
-    <div class="vdt"><span>Total da venda</span><b class="num" id="vdTot">${brl(vdTotal())}</b></div>
+    <div class="f" style="margin:12px 0 0"><label for="vdTx">Taxa de entrega (R$) <span class="badge">opcional</span></label><input id="vdTx" inputmode="decimal" placeholder="Valor cobrado pela entrega delivery" value="${esc(vd.tx||'')}" autocomplete="off"></div>
+    <div class="vdt"><span>Total da venda (com entrega)</span><b class="num" id="vdTot">${brl(vdTotal())}</b></div>
     <button class="btn block" data-act="vd-lancar" type="button">Lançar venda</button></div>
-   <div class="card"><p class="ph2">Vendas lançadas em ${fmtD(vd.d)}</p>${dia.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Canal</th><th>Pagamento</th><th class="r">Valor</th><th></th></tr></thead><tbody>${dia.map(v=>`<tr><td>${esc(v.desc)}</td><td>${v.cliente?esc(v.cliente):'<span class="hint">—</span>'}${v.tel?`<div class="s hint" style="margin:0">${esc(v.tel)}</div>`:''}${v.end?`<div class="s hint" style="margin:0">${esc(v.end)}</div>`:''}</td><td>${esc(v.canal||'Balcão')}</td><td>${esc(v.forma||'Dinheiro')}</td><td class="r num">${brl(v.valor)}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-act="vd-edit" data-i="${v.i}">Editar</button> <button class="btn ghost sm" data-act="vd-del" data-i="${v.i}" aria-label="Remover venda">×</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nenhuma venda lançada nesta data.</p>'}</div>
+   <div class="card"><p class="ph2">Vendas lançadas em ${fmtD(vd.d)}</p>${dia.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Canal</th><th>Pagamento</th><th class="r">Valor</th><th></th></tr></thead><tbody>${dia.map(v=>`<tr><td>${esc(v.desc)}${v.taxa?`<div class="s hint" style="margin:0">inclui entrega ${brl(v.taxa)}</div>`:''}</td><td>${v.cliente?esc(v.cliente):'<span class="hint">—</span>'}${v.tel?`<div class="s hint" style="margin:0">${esc(v.tel)}</div>`:''}${v.end?`<div class="s hint" style="margin:0">${esc(v.end)}</div>`:''}</td><td>${esc(v.canal||'Balcão')}</td><td>${esc(v.forma||'Dinheiro')}</td><td class="r num">${brl(v.valor)}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-act="vd-edit" data-i="${v.i}">Editar</button> <button class="btn ghost sm" data-act="vd-del" data-i="${v.i}" aria-label="Remover venda">×</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nenhuma venda lançada nesta data.</p>'}</div>
   </div><div>
    <div class="card"><p class="ph2">Produtos fixos de delivery <span class="badge">opcional</span></p><p class="hint" style="margin-top:0">Se quiser, cadastre os doces de preço fixo para lançar só com + e −. Quem prefere digitar a venda pode ignorar esta parte.</p>
     ${dp.map(p=>`<div class="vdr"><input class="vdn" data-vdp="${p.id}|nome" value="${esc(p.nome)}" aria-label="Nome"><input class="vdv" data-vdp="${p.id}|preco" inputmode="decimal" value="${String(p.preco).replace('.',',')}" aria-label="Preço"><button class="btn ghost sm" data-act="vp-del" data-id="${p.id}" aria-label="Tirar da lista">×</button></div>`).join('')}
@@ -2454,10 +2456,10 @@ function vdCliReg(nome,tel,end){if(!nome)return;const c=cad(nome);c.reg=true;if(
 function vdLancar(){
   const vd=vdSt(),it=vdItens(),ov=Number(String(vd.ov).replace(',','.'))||0;
   if(!it.length&&!ov){toast('Escolha ao menos um produto ou informe um valor.');return}
-  const valor=it.reduce((s,i)=>s+i.qtd*i.preco,0)+ov,custo=it.reduce((s,i)=>s+prodFull(prod(i.id))*i.qtd,0)+ov*(CFG.custoLivre??.4);
+  const tx=vdTx(),valor=it.reduce((s,i)=>s+i.qtd*i.preco,0)+ov+tx,custo=it.reduce((s,i)=>s+prodFull(prod(i.id))*i.qtd,0)+ov*(CFG.custoLivre??.4);
   const desc=[...it.map(i=>`${i.qtd}× ${i.nome}`),ov?(vd.od.trim()||'Outro item'):''].filter(Boolean).join(', ');
-  VENDAS.push({d:vd.d||TODAY,desc,valor,custo,canal:vd.canal,forma:vd.forma,itens:it,...(vd.cli&&vd.cli.trim()?{cliente:vd.cli.trim()}:{}),...(vd.tel&&vd.tel.trim()?{tel:vd.tel.trim()}:{}),...(vd.end&&vd.end.trim()?{end:vd.end.trim()}:{}),...(ov&&vd.od.trim()?{rap:{nome:vd.od.trim(),valor:ov}}:{})});
-  vdCliReg((vd.cli||'').trim(),(vd.tel||'').trim(),(vd.end||'').trim());log(`Venda lançada (${vd.canal}, ${vd.forma}${vd.cli&&vd.cli.trim()?', '+vd.cli.trim():''}): ${brl(valor)}`);vd.cli='';vd.tel='';vd.end='';vd.q={};vd.od='';vd.ov='';render();toast('Venda lançada.');
+  VENDAS.push({d:vd.d||TODAY,desc,valor,custo,canal:vd.canal,forma:vd.forma,itens:it,...(tx>0?{taxa:tx}:{}),...(vd.cli&&vd.cli.trim()?{cliente:vd.cli.trim()}:{}),...(vd.tel&&vd.tel.trim()?{tel:vd.tel.trim()}:{}),...(vd.end&&vd.end.trim()?{end:vd.end.trim()}:{}),...(ov&&vd.od.trim()?{rap:{nome:vd.od.trim(),valor:ov}}:{})});
+  vdCliReg((vd.cli||'').trim(),(vd.tel||'').trim(),(vd.end||'').trim());log(`Venda lançada (${vd.canal}, ${vd.forma}${vd.cli&&vd.cli.trim()?', '+vd.cli.trim():''}): ${brl(valor)}`);vd.cli='';vd.tel='';vd.end='';vd.tx='';vd.q={};vd.od='';vd.ov='';render();toast('Venda lançada.');
 }
 document.addEventListener('change',e=>{
   const t=e.target,vd=ui.vd;
@@ -2468,7 +2470,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.id==='vdOd'){const vd=vdSt(),h=vdHist().find(x=>x.nome.toLowerCase()===e.target.value.trim().toLowerCase());if(h&&!(Number(String(vd.ov).replace(',','.'))>0)){vd.ov=String(h.valor);const o=$('#vdOv');if(o)o.value=vd.ov;vdTot()}}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='vdOv')){e.preventDefault();vdLancar()}});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='vdCli')vdSt().cli=t.value;if(t.id==='vdTel')vdSt().tel=t.value;if(t.id==='vdEnd')vdSt().end=t.value;if(t.id==='vdOd')vdSt().od=t.value;if(t.id==='vdOv'){vdSt().ov=t.value.replace(',','.');vdTot()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='vdCli')vdSt().cli=t.value;if(t.id==='vdTel')vdSt().tel=t.value;if(t.id==='vdTx'){vdSt().tx=t.value;vdTot()}if(t.id==='vdEnd')vdSt().end=t.value;if(t.id==='vdOd')vdSt().od=t.value;if(t.id==='vdOv'){vdSt().ov=t.value.replace(',','.');vdTot()}});
 async function ieUsar(code,btn){
   btn.disabled=true;btn.textContent='Buscando…';
   try{
@@ -2503,19 +2505,20 @@ document.addEventListener('click',e=>{
     render();toast('Item entregue. Faltam '+itPend(p).length+' item(ns) desta encomenda.')}
   else if(k==='item-undo'){const p=PED.find(x=>x.id===a.dataset.id),it=p&&p.itens[Number(a.dataset.ix)];if(!it)return;delete it.ent;log(`Encomenda #${pad(p.num)} (${p.cliente}): entrega do item desfeita (${it.nome})`);render()}
   else if(k==='vd-edit'){const i=Number(a.dataset.i),v=VENDAS[i];if(!v)return;
-    openModal('Editar venda',`<div class="grid2"><div class="f"><label for="veD">Data</label><input id="veD" type="date" value="${v.d}"></div><div class="f"><label for="veV">Valor (R$)</label><input id="veV" inputmode="decimal" value="${String(v.valor).replace('.',',')}"></div></div>
+    openModal('Editar venda',`<div class="grid2"><div class="f"><label for="veD">Data</label><input id="veD" type="date" value="${v.d}"></div><div class="f"><label for="veV">Valor dos produtos (R$)</label><input id="veV" inputmode="decimal" value="${String(Number((v.valor-(v.taxa||0)).toFixed(2))).replace('.',',')}"></div></div>
+    <div class="f"><label for="veX">Taxa de entrega (R$)</label><input id="veX" inputmode="decimal" placeholder="0" value="${v.taxa?String(v.taxa).replace('.',','):''}"></div>
     <div class="f"><label for="veO">O que foi vendido</label><input id="veO" value="${esc(v.desc)}"></div>
     <div class="grid2"><div class="f"><label for="veCa">Canal</label><select id="veCa">${VCANAIS.map(c=>`<option ${(v.canal||'Balcão')===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="f"><label for="veF">Pagamento</label><select id="veF">${FORMAS.map(c=>`<option ${(v.forma||'Dinheiro')===c?'selected':''}>${c}</option>`).join('')}</select></div></div>
     <div class="f"><label for="veC">Cliente (opcional)</label><input id="veC" list="vdClis" value="${esc(v.cliente||'')}" autocomplete="off"><datalist id="vdClis">${clientes().map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist></div>
     <div class="grid2"><div class="f"><label for="veT">Telefone</label><input id="veT" type="tel" value="${esc(v.tel||'')}"></div><div class="f"><label for="veE">Endereço de entrega</label><input id="veE" value="${esc(v.end||'')}"></div></div><p class="err" id="veErr" hidden></p>`,
     `<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="vd-edit-save" data-i="${i}">Salvar alterações</button>`)}
-  else if(k==='vd-edit-save'){const i=Number(a.dataset.i),v=VENDAS[i];if(!v)return;const nv=Number(String($('#veV').value).replace(',','.'));
-    if(!(nv>0)){const e=$('#veErr');e.textContent='Informe um valor maior que zero.';e.hidden=false;return}
-    const ant=v.valor;v.valor=nv;v.custo=ant>0?(v.custo||0)*nv/ant:nv*(CFG.custoLivre??.4);v.d=$('#veD').value||v.d;
-    const ds=$('#veO').value.trim();if(ds)v.desc=ds;if(v.rap){v.rap.valor=nv;if(!(v.itens&&v.itens.length)&&ds)v.rap.nome=ds}
+  else if(k==='vd-edit-save'){const i=Number(a.dataset.i),v=VENDAS[i];if(!v)return;const nv=Number(String($('#veV').value).replace(',','.'))||0,nx=Number(String($('#veX').value).replace(',','.'))||0;
+    if(!(nv+nx>0)||nv<0||nx<0){const e=$('#veErr');e.textContent='Informe um valor maior que zero.';e.hidden=false;return}
+    const antP=v.valor-(v.taxa||0);v.custo=antP>0?(v.custo||0)*nv/antP:nv*(CFG.custoLivre??.4);v.valor=nv+nx;nx>0?v.taxa=nx:delete v.taxa;v.d=$('#veD').value||v.d;
+    const ds=$('#veO').value.trim();if(ds)v.desc=ds;if(v.rap){v.rap.valor=Math.max(0,nv-(v.itens||[]).reduce((s,i)=>s+i.qtd*i.preco,0));if(!(v.itens&&v.itens.length)&&ds)v.rap.nome=ds}
     v.canal=$('#veCa').value;v.forma=$('#veF').value;const cl=$('#veC').value.trim(),tl=$('#veT').value.trim(),en=$('#veE').value.trim();
     cl?v.cliente=cl:delete v.cliente;tl?v.tel=tl:delete v.tel;en?v.end=en:delete v.end;vdCliReg(cl,tl,en);
-    log(`Venda editada (${v.canal}, ${v.forma}): ${brl(nv)}`);closeModal();render();toast('Venda atualizada.')}
+    log(`Venda editada (${v.canal}, ${v.forma}): ${brl(v.valor)}`);closeModal();render();toast('Venda atualizada.')}
   else if(k==='vd-del'){const i=Number(a.dataset.i);VENDAS.splice(i,1);log('Venda avulsa removida');render()}
   else if(k==='vp-add'){const n=($('#vpN').value||'').trim(),v=Number(String($('#vpV').value).replace(',','.'))||0;if(!n||!v){toast('Informe o nome e o preço.');return}if(PROD.some(x=>x.nome.toLowerCase()===n.toLowerCase())){toast('Já existe um produto com esse nome.');return}PROD.push({id:uid(),nome:n,tipo:'encomenda',preco:v,estoque:0,min:0,alvo:0,antec:1,mo:0,gas:0,hue:Math.floor(Math.random()*360),desc:'',receita:[],livre:true,delivery:true});log('Produto de delivery cadastrado: '+n);render()}
   else if(k==='vp-use'){const id=($('#vpUse')||{}).value,p=id&&prod(id);if(!p)return;p.delivery=true;render()}
