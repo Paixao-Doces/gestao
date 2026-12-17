@@ -2442,8 +2442,9 @@ function gVendas(){
     ${dp.length?`<p class="ph2" style="margin:16px 0 4px">Produtos fixos</p>`+dp.map(p=>`<div class="vdr"><div style="min-width:0"><b>${esc(p.nome)}</b><div class="s hint" style="margin:0">${brl(p.preco)}</div></div><div class="vds"><button type="button" class="btn ghost sm" data-act="vd-m" data-id="${p.id}" aria-label="Menos um">−</button><b class="num" id="vq_${p.id}">${vd.q[p.id]||0}</b><button type="button" class="btn ghost sm" data-act="vd-p" data-id="${p.id}" aria-label="Mais um">+</button></div></div>`).join(''):''}
     <div class="f" style="margin:12px 0 0"><label for="vdTx">Taxa de entrega (R$) <span class="badge">opcional</span></label><input id="vdTx" inputmode="decimal" placeholder="Valor cobrado pela entrega delivery" value="${esc(vd.tx||'')}" autocomplete="off"></div>
     <div class="vdt"><span>Total da venda (com entrega)</span><b class="num" id="vdTot">${brl(vdTotal())}</b></div>
-    <button class="btn block" data-act="vd-lancar" type="button">Lançar venda</button></div>
-   <div class="card"><p class="ph2">Vendas lançadas em ${fmtD(vd.d)}</p>${dia.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Canal</th><th>Pagamento</th><th class="r">Valor</th><th></th></tr></thead><tbody>${dia.map(v=>`<tr><td>${esc(v.desc)}${v.taxa?`<div class="s hint" style="margin:0">inclui entrega ${brl(v.taxa)}</div>`:''}</td><td>${v.cliente?esc(v.cliente):'<span class="hint">—</span>'}${v.tel?`<div class="s hint" style="margin:0">${esc(v.tel)}</div>`:''}${v.end?`<div class="s hint" style="margin:0">${esc(v.end)}</div>`:''}</td><td>${esc(v.canal||'Balcão')}</td><td>${esc(v.forma||'Dinheiro')}</td><td class="r num">${brl(v.valor)}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-act="vd-edit" data-i="${v.i}">Editar</button> <button class="btn ghost sm" data-act="vd-del" data-i="${v.i}" aria-label="Remover venda">×</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nenhuma venda lançada nesta data.</p>'}</div>
+    <button class="btn block" data-act="vd-lancar" type="button">Lançar venda</button>
+    <button class="btn ghost block" data-act="vd-msg-form" type="button" style="margin-top:8px">Gerar mensagem do pedido</button></div>
+   <div class="card"><p class="ph2">Vendas lançadas em ${fmtD(vd.d)}</p>${dia.length?`<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Canal</th><th>Pagamento</th><th class="r">Valor</th><th></th></tr></thead><tbody>${dia.map(v=>`<tr><td>${esc(v.desc)}${v.taxa?`<div class="s hint" style="margin:0">inclui entrega ${brl(v.taxa)}</div>`:''}</td><td>${v.cliente?esc(v.cliente):'<span class="hint">—</span>'}${v.tel?`<div class="s hint" style="margin:0">${esc(v.tel)}</div>`:''}${v.end?`<div class="s hint" style="margin:0">${esc(v.end)}</div>`:''}</td><td>${esc(v.canal||'Balcão')}</td><td>${esc(v.forma||'Dinheiro')}</td><td class="r num">${brl(v.valor)}</td><td style="white-space:nowrap"> <button class="btn ghost sm" data-act="vd-msg" data-i="${v.i}">Mensagem</button> <button class="btn ghost sm" data-act="vd-edit" data-i="${v.i}">Editar</button> <button class="btn ghost sm" data-act="vd-del" data-i="${v.i}" aria-label="Remover venda">×</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Nenhuma venda lançada nesta data.</p>'}</div>
   </div><div>
    <div class="card"><p class="ph2">Produtos fixos de delivery <span class="badge">opcional</span></p><p class="hint" style="margin-top:0">Se quiser, cadastre os doces de preço fixo para lançar só com + e −. Quem prefere digitar a venda pode ignorar esta parte.</p>
     ${dp.map(p=>`<div class="vdr"><input class="vdn" data-vdp="${p.id}|nome" value="${esc(p.nome)}" aria-label="Nome"><input class="vdv" data-vdp="${p.id}|preco" inputmode="decimal" value="${String(p.preco).replace('.',',')}" aria-label="Preço"><button class="btn ghost sm" data-act="vp-del" data-id="${p.id}" aria-label="Tirar da lista">×</button></div>`).join('')}
@@ -2452,6 +2453,26 @@ function gVendas(){
     <p class="hint" style="margin:10px 0 0">Sem receita cadastrada, o custo é estimado em ${pct(CFG.custoLivre??.4)} do valor (Configurações). Se o produto tiver receita, o custo real é usado.</p></div>
   </div></div>`;
 }
+function vdMsgTxt(o){
+  const nm=(o.cliente||'').trim().split(' ')[0],L=[];
+  (o.itens||[]).forEach(i=>L.push(`- ${i.qtd}x ${i.nome}: ${brl(i.qtd*i.preco)}`));
+  if(o.rap&&o.rap.nome)L.push(`- ${o.rap.nome}: ${brl(o.rap.valor)}`);
+  if(!L.length&&o.desc)L.push(`- ${o.desc}: ${brl(o.valor-(o.taxa||0))}`);
+  const sub=o.valor-(o.taxa||0);
+  let t=`Olá${nm?', '+nm:''}! Segue o resumo do seu pedido na Paixão Doces.\n\nItens do pedido:\n${L.join('\n')}\n\n`;
+  if(o.taxa>0)t+=`Subtotal dos produtos: ${brl(sub)}\nTaxa de entrega: ${brl(o.taxa)}\n`;
+  t+=`Total do pedido: ${brl(o.valor)}\n`;
+  if(o.forma)t+=`Forma de pagamento: ${o.forma}\n`;
+  if(o.forma==='Pix')t+=`Chave Pix (CNPJ): ${PIX.chave}\n`;
+  if(o.end)t+=`Endereço de entrega: ${o.end}\n`;
+  return t+`\nAgradecemos a preferência e a confiança na Paixão Doces.`;
+}
+function vdMsgOpen(o){
+  const txt=vdMsgTxt(o);
+  openModal('Mensagem do pedido',`<p style="margin-top:0">Resumo com os valores${o.taxa>0?' e a taxa de entrega':''}. Edite como quiser antes de enviar.</p><div class="f"><label for="vmTxt">Mensagem</label><textarea id="vmTxt" rows="12" data-tel="${esc(o.tel||'')}">${esc(txt)}</textarea></div><p class="hint">Ao tocar em enviar, o WhatsApp abre com o texto pronto${o.tel?' para '+esc(o.tel):''}.</p>`,
+  `<button class="btn ghost" data-act="close">Fechar</button><a id="vmWa" class="btn wa" target="_blank" rel="noopener" href="${waUrl(o.tel,txt)}">Enviar pelo WhatsApp</a>`);
+}
+document.addEventListener('input',e=>{if(e.target.id==='vmTxt'){const l=$('#vmWa');if(l)l.href=waUrl(e.target.dataset.tel,e.target.value)}});
 function vdTot(){const t=$('#vdTot');if(t)t.textContent=brl(vdTotal())}
 function vdCliReg(nome,tel,end){if(!nome)return;const c=cad(nome);c.reg=true;if(tel&&!c.tel)c.tel=tel;if(end&&!(c.end||[]).includes(end))(c.end=c.end||[]).push(end)}
 function vdLancar(){
@@ -2498,6 +2519,9 @@ document.addEventListener('click',e=>{
   else if(k==='vd-p'||k==='vd-m'){const vd=vdSt(),id=a.dataset.id,n=Math.max(0,(vd.q[id]||0)+(k==='vd-p'?1:-1));vd.q[id]=n;const e2=$('#vq_'+id);if(e2)e2.textContent=n;vdTot()}
   else if(k==='vd-lancar'){vdLancar()}
   else if(k==='vd-chip'){const vd=vdSt();vd.od=a.dataset.n;vd.ov=a.dataset.v;const o1=$('#vdOd'),o2=$('#vdOv');if(o1)o1.value=vd.od;if(o2){o2.value=vd.ov;o2.focus()}vdTot()}
+  else if(k==='vd-msg'){const v=VENDAS[Number(a.dataset.i)];if(v)vdMsgOpen(v)}
+  else if(k==='vd-msg-form'){const vd=vdSt(),it=vdItens(),ov=Number(String(vd.ov).replace(',','.'))||0;if(!it.length&&!ov){toast('Informe o que foi vendido e o valor para gerar a mensagem.');return}
+    vdMsgOpen({cliente:vd.cli,tel:vd.tel,end:vd.end,itens:it,rap:ov?{nome:vd.od.trim()||'Outro item',valor:ov}:null,taxa:vdTx(),valor:vdTotal(),forma:vd.forma})}
   else if(k==='voltar'){voltarEtapa(a.dataset.id)}
   else if(k==='item-ent'){const p=PED.find(x=>x.id===a.dataset.id),it=p&&p.itens[Number(a.dataset.ix)];if(!it)return;
     if(!p.baixado){const rb=baixar(p);toast('Estoque baixado: '+rb.resumo.slice(0,3).join(', ')+(rb.resumo.length>3?'…':'')+(rb.falta.length?'. Faltou: '+rb.falta.join(', '):''))}
