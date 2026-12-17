@@ -854,6 +854,13 @@ function openPerder(id,cancel){
   const p=PED.find(x=>x.id===id);
   openModal(cancel?'Cancelar encomenda':'Registrar perda',`<p style="margin-top:0">Encomenda #${pad(p.num)} de ${esc(p.cliente)} (${brl(tot(p))}).</p><div class="f"><label for="pdM">${cancel?'Motivo do cancelamento':'Por que não fechou?'}</label><select id="pdM"><option>Preço</option><option>Data indisponível</option><option>Sem resposta</option><option>Escolheu outro fornecedor</option>${cancel?'<option selected>Cancelada pelo cliente</option>':''}<option>Outro motivo</option></select></div>${cancel&&pago(p)>0?`<p class="err">Atenção: já há ${brl(pago(p))} recebido. Combine a devolução ou o crédito com o cliente.</p>`:''}<p class="hint">Esse registro alimenta o funil na tela Estratégia.</p>`,`<button class="btn ghost" data-act="close">Voltar</button><button class="btn" data-act="perder-ok" data-id="${id}">Registrar</button>`);
 }
+const itPend=p=>p.itens.filter(i=>!i.ent);
+const proxData=p=>{const d=itPend(p).map(i=>i.data||p.data).sort();return d[0]||p.data};
+const itPanel=p=>EM_ANDAMENTO.includes(p.status)&&p.itens.length>1;
+function itensHTML(p){
+  const nd=p.itens.filter(i=>i.ent).length;
+  return `<div class="itd"><div class="s" style="margin:0 0 4px"><b>Entrega por item</b> · ${nd} de ${p.itens.length} entregue${nd===1?'':'s'}</div>${p.itens.map((i,ix)=>`<div class="li" style="padding:6px 0;gap:8px;align-items:center;flex-wrap:wrap"><div style="min-width:0;flex:1"><div class="t" style="${i.ent?'text-decoration:line-through;opacity:.6':''}">${i.qtd}× ${esc(i.nome)}</div>${i.ent?`<div class="s">Entregue em ${fmtD(i.ent)}</div>`:`<div class="s"><label style="display:inline-flex;align-items:center;gap:6px">Entregar em <input type="date" class="ied" data-pid="${p.id}" data-ix="${ix}" value="${i.data||p.data}" style="padding:2px 6px;font-size:12px"></label></div>`}</div>${i.ent?`<button class="btn ghost sm" data-act="item-undo" data-id="${p.id}" data-ix="${ix}">Desfazer</button>`:`<button class="btn sm" data-act="item-ent" data-id="${p.id}" data-ix="${ix}">Entregar</button>`}</div>`).join('')}</div>`;
+}
 function encCard(p){
   const nx=nextInfo(p),cap=lotacao(p.data)>=CFG.cap&&ABERTAS.includes(p.status);
   const open=['orcamento','aguardando'].includes(p.status);
@@ -863,8 +870,8 @@ function encCard(p){
   if(!open)extra=`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waUrl(p.tel,`Olá, ${p.cliente.split(' ')[0]}! Sobre a sua encomenda #${pad(p.num)}.`)}">WhatsApp</a>`;
   const sec=`${p.status==='entregue'&&!p.aval?`<button class="btn sm" data-act="aval-late" data-id="${p.id}">Pedir avaliação</button>`:''}<button class="btn ghost sm" data-act="edit" data-id="${p.id}">Editar</button><button class="btn ghost sm" data-act="doc" data-id="${p.id}" data-t="${open?'orc':'rec'}">${open?'PDF orçamento':'PDF recibo'}</button>${isPJ(p)?`<button class="btn ghost sm" data-act="nf" data-id="${p.id}">${p.nf?'Nota fiscal':'Dados para nota'}</button>`:''}${saldo(p)>0.5&&!open?`<button class="btn ghost sm" data-act="pagar" data-id="${p.id}">Receber</button>`:''}<button class="btn ghost sm" data-act="perder-c" data-id="${p.id}">${open?'Perdida':'Cancelar'}</button>`;
   return `<div class="tk ${open?'new':''}"><div class="h"><div><div class="num">#${pad(p.num)} · ${esc(p.origem)}</div><div class="nm">${esc(p.cliente)}</div></div><span class="badge ${STC[p.status]}">${ST[p.status]}</span></div>
-   <div class="s" style="margin:6px 0">${p.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(' · ')}</div>
-   <div class="chips"><span class="badge">${p.entrega==='entrega'?'Entrega':'Retirada'} · ${wd(p.data)} ${fmtD(p.data)} às ${p.hora}</span>${cap?'<span class="badge bad">Dia lotado</span>':''}${open?`<span class="badge gold">${diffD(TODAY,p.criado)} ${diffD(TODAY,p.criado)===1?'dia':'dias'} sem fechar</span>`:''}${p.status==='entregue'?`<span class="badge ${p.aval?'ok':'gold'}">${p.aval?'Avaliação pedida '+fmtD(p.aval.d):'Avaliação pendente'}</span>`:''}${isPJ(p)?`<span class="badge ${p.nf?'ok':'wine'}">${p.nf?'NF '+esc(p.nf.num):'Empresa: NF obrigatória'}</span>`:''}</div>
+   ${itPanel(p)?itensHTML(p):`<div class="s" style="margin:6px 0">${p.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(' · ')}</div>`}
+   <div class="chips"><span class="badge">${p.entrega==='entrega'?'Entrega':'Retirada'} · ${itPanel(p)&&proxData(p)!==p.data?'próxima '+wd(proxData(p))+' '+fmtD(proxData(p)):wd(p.data)+' '+fmtD(p.data)} às ${p.hora}</span>${cap?'<span class="badge bad">Dia lotado</span>':''}${open?`<span class="badge gold">${diffD(TODAY,p.criado)} ${diffD(TODAY,p.criado)===1?'dia':'dias'} sem fechar</span>`:''}${p.status==='entregue'?`<span class="badge ${p.aval?'ok':'gold'}">${p.aval?'Avaliação pedida '+fmtD(p.aval.d):'Avaliação pendente'}</span>`:''}${isPJ(p)?`<span class="badge ${p.nf?'ok':'wine'}">${p.nf?'NF '+esc(p.nf.num):'Empresa: NF obrigatória'}</span>`:''}</div>
    ${p.oc&&p.oc.ativo?`<div style="margin:6px 0">${ocBadge(p.oc)}</div>`:''}
    ${CAD[p.cliente]&&CAD[p.cliente].obs?`<div class="s" style="margin:4px 0">Atenção: ${esc(CAD[p.cliente].obs)}</div>`:''}
    <div class="money"><span>Total</span><span class="big num">${brl(tot(p))}</span>${pago(p)?`<span>Recebido</span><span class="num">− ${brl(pago(p))}</span><span>A receber</span><span class="big num" style="color:var(--wine)">${brl(saldo(p))}</span>`:''}<span>Lucro estimado</span><span class="num">${brl(lucro(p))}</span></div>
@@ -875,10 +882,10 @@ function nextInfo(p){
   return {orcamento:{t:'Cliente aceitou',a:'avancar'},aguardando:{t:'Sinal recebido',a:'sinal'},confirmado:{t:'Iniciar produção',a:'avancar'},producao:{t:'Marcar pronta',a:'avancar'},pronto:{t:e?'Saiu para entrega':'Marcar retirada',a:'avancar'},saiu:{t:'Marcar entregue',a:'avancar'}}[p.status]||null;
 }
 function gEntregas(){
-  const list=PED.filter(p=>p.entrega==='entrega'&&EM_ANDAMENTO.includes(p.status)).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
-  const grp=[['Hoje',list.filter(p=>p.data===TODAY)],['Amanhã',list.filter(p=>p.data===addD(1))],['Depois',list.filter(p=>p.data>addD(1))]];
+  const list=PED.filter(p=>p.entrega==='entrega'&&EM_ANDAMENTO.includes(p.status)).sort((a,b)=>(proxData(a)+a.hora).localeCompare(proxData(b)+b.hora));
+  const grp=[['Hoje',list.filter(p=>proxData(p)<=TODAY)],['Amanhã',list.filter(p=>proxData(p)===addD(1))],['Depois',list.filter(p=>proxData(p)>addD(1))]];
   return `<div class="pg">${grp.map(([t,l])=>`<div class="card"><p class="ph2">${t}</p>${l.length?l.map(p=>{const nx=nextInfo(p);
-   return `<div class="li" style="align-items:flex-start;flex-direction:column"><div style="display:flex;justify-content:space-between;width:100%;gap:8px"><div><div class="t">${p.hora} · ${esc(p.cliente)}</div><div class="s">${esc(p.endereco)}</div></div><span class="badge ${STC[p.status]}">${ST[p.status]}</span></div>
+   return `<div class="li" style="align-items:flex-start;flex-direction:column"><div style="display:flex;justify-content:space-between;width:100%;gap:8px"><div><div class="t">${p.hora} · ${esc(p.cliente)}</div><div class="s">${esc(p.endereco)}</div>${itPanel(p)?`<div class="s">A entregar: ${itPend(p).filter(i=>(i.data||p.data)<=proxData(p)).map(i=>i.qtd+'× '+esc(i.nome)).join(', ')}</div>`:''}</div><span class="badge ${STC[p.status]}">${ST[p.status]}</span></div>
    <div class="chips"><span class="badge">${num(p.km,1)} km</span>${p.cond.map(c=>`<span class="badge gold">${esc((TX.adds.find(a=>a.id===c)||{}).nome||c)}</span>`).join('')}<span class="badge">Taxa ${brl(p.taxa)}</span>${saldo(p)>0.5?`<span class="badge wine">Receber ${brl(saldo(p))}</span>`:'<span class="badge ok">Pago</span>'}</div>
    ${CAD[p.cliente]&&CAD[p.cliente].obs?`<div class="s">Atenção: ${esc(CAD[p.cliente].obs)}</div>`:''}
    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.endereco)}">Abrir no mapa</a><a class="btn wa sm" target="_blank" rel="noopener" href="${waUrl(p.tel,mfill('saiu',pv(p)))}">Avisar que saiu</a>${nx?`<button class="btn sm" data-act="${nx.a}" data-id="${p.id}">${nx.t}</button>`:''}</div></div>`}).join(''):'<p class="hint">Sem entregas.</p>'}</div>`).join('')}</div>`;
@@ -946,7 +953,7 @@ function saveEnc(){
   if(ent==='entrega'){const r=R.qp;if(r&&r.km){taxa=r.total;km=r.km;cond=$$('[data-taxa="qp"] input[type=checkbox]:checked').map(x=>x.value)}else return err('Informe a distância para calcular a taxa de entrega.')}
   const ori=$('#qori').value,ind=ori==='Indicação'?$('#qind').value.trim():'';
   its.forEach(l=>{if(!l.id){const nm=l.nome.trim();let p=PROD.find(x=>x.nome.toLowerCase()===nm.toLowerCase());if(!p){p={id:uid(),nome:nm,tipo:'encomenda',preco:l.preco,estoque:0,min:0,alvo:0,antec:3,mo:0,gas:0,hue:Math.floor(Math.random()*360),desc:'',receita:[],livre:true};PROD.push(p);log('Item de encomenda cadastrado: '+nm)}l.id=p.id}const q=prod(l.id);if(q.livre)q.preco=l.preco});
-  const base={cliente:nome,tel:$('#qtel').value.trim()||telDe(nome),origem:ori,indicador:ind||undefined,itens:its.map(l=>L(l.id,l.qtd,l.preco)),entrega:ent,endereco:$('#qEnd').value.trim(),km,cond,taxa,data,hora:$('#qhora').value||'12:00',oc:oc.data};
+  const base={cliente:nome,tel:$('#qtel').value.trim()||telDe(nome),origem:ori,indicador:ind||undefined,itens:(()=>{const prev=EDIT?(PED.find(x=>x.id===EDIT)||{itens:[]}).itens.slice():[];return its.map(l=>{const it=L(l.id,l.qtd,l.preco),k=prev.findIndex(o=>o.id===l.id);if(k>=0){const o=prev.splice(k,1)[0];if(o.ent)it.ent=o.ent;if(o.data)it.data=o.data}return it})})(),entrega:ent,endereco:$('#qEnd').value.trim(),km,cond,taxa,data,hora:$('#qhora').value||'12:00',oc:oc.data};
   if(EDIT){const p=PED.find(x=>x.id===EDIT);Object.assign(p,base);log(`Encomenda #${pad(p.num)} editada`);closeModal();render();toast('Alterações salvas.');return}
   const st=$('#qst').value;
   const p={...base,sinal:0,pag:[],status:st,criado:TODAY};
@@ -2436,6 +2443,7 @@ function vdLancar(){
 }
 document.addEventListener('change',e=>{
   const t=e.target,vd=ui.vd;
+  if(t.classList&&t.classList.contains('ied')){const p=PED.find(x=>x.id===t.dataset.pid),it=p&&p.itens[Number(t.dataset.ix)];if(it&&t.value){it.data=t.value;log(`Encomenda #${pad(p.num)}: data do item ${it.nome} alterada`);render()}return}
   if(t.id==='vdD'){vdSt().d=t.value||TODAY;render()}
   else if(t.id==='vdCli'){const v=vdSt(),n=t.value.trim(),c=CAD[n];v.cli=t.value;const tl=telDe(n);if(tl&&!v.tel){v.tel=tl;const e=$('#vdTel');if(e)e.value=tl}if(c&&c.end&&c.end[0]&&!v.end){v.end=c.end[0];const e=$('#vdEnd');if(e)e.value=v.end}}else if(t.id==='vdCanal')vdSt().canal=t.value;else if(t.id==='vdForma')vdSt().forma=t.value;
   else if(t.dataset&&t.dataset.vdp){const[id,k]=t.dataset.vdp.split('|'),p=prod(id);if(!p)return;if(k==='nome'){const n=t.value.trim();if(n)p.nome=n;else t.value=p.nome}else{const n=Number(String(t.value).replace(',','.'))||0;if(n>0){p.preco=n}else t.value=p.preco;vdTot();render()}}
@@ -2469,6 +2477,12 @@ document.addEventListener('click',e=>{
   else if(k==='vd-p'||k==='vd-m'){const vd=vdSt(),id=a.dataset.id,n=Math.max(0,(vd.q[id]||0)+(k==='vd-p'?1:-1));vd.q[id]=n;const e2=$('#vq_'+id);if(e2)e2.textContent=n;vdTot()}
   else if(k==='vd-lancar'){vdLancar()}
   else if(k==='vd-chip'){const vd=vdSt();vd.od=a.dataset.n;vd.ov=a.dataset.v;const o1=$('#vdOd'),o2=$('#vdOv');if(o1)o1.value=vd.od;if(o2){o2.value=vd.ov;o2.focus()}vdTot()}
+  else if(k==='item-ent'){const p=PED.find(x=>x.id===a.dataset.id),it=p&&p.itens[Number(a.dataset.ix)];if(!it)return;
+    if(!p.baixado){const rb=baixar(p);toast('Estoque baixado: '+rb.resumo.slice(0,3).join(', ')+(rb.resumo.length>3?'…':'')+(rb.falta.length?'. Faltou: '+rb.falta.join(', '):''))}
+    it.ent=TODAY;log(`Encomenda #${pad(p.num)} (${p.cliente}): item entregue (${it.nome})`);
+    if(!itPend(p).length){render();if(saldo(p)>0.5)openPag(p.id,'concluir');else openAval(p.id);return}
+    render();toast('Item entregue. Faltam '+itPend(p).length+' item(ns) desta encomenda.')}
+  else if(k==='item-undo'){const p=PED.find(x=>x.id===a.dataset.id),it=p&&p.itens[Number(a.dataset.ix)];if(!it)return;delete it.ent;log(`Encomenda #${pad(p.num)} (${p.cliente}): entrega do item desfeita (${it.nome})`);render()}
   else if(k==='vd-edit'){const i=Number(a.dataset.i),v=VENDAS[i];if(!v)return;
     openModal('Editar venda',`<div class="grid2"><div class="f"><label for="veD">Data</label><input id="veD" type="date" value="${v.d}"></div><div class="f"><label for="veV">Valor (R$)</label><input id="veV" inputmode="decimal" value="${String(v.valor).replace('.',',')}"></div></div>
     <div class="f"><label for="veO">O que foi vendido</label><input id="veO" value="${esc(v.desc)}"></div>
