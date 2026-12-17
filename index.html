@@ -868,7 +868,7 @@ function encCard(p){
   if(p.status==='orcamento')extra=`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waUrl(p.tel,mfill('orcamento',pv(p)))}">Enviar orçamento</a>`;
   if(p.status==='aguardando')extra=`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waUrl(p.tel,mfill('sinal',pv(p)))}">Cobrar sinal</a>`;
   if(!open)extra=`<a class="btn ghost sm" target="_blank" rel="noopener" href="${waUrl(p.tel,`Olá, ${p.cliente.split(' ')[0]}! Sobre a sua encomenda #${pad(p.num)}.`)}">WhatsApp</a>`;
-  const sec=`${p.status==='entregue'&&!p.aval?`<button class="btn sm" data-act="aval-late" data-id="${p.id}">Pedir avaliação</button>`:''}<button class="btn ghost sm" data-act="edit" data-id="${p.id}">Editar</button><button class="btn ghost sm" data-act="doc" data-id="${p.id}" data-t="${open?'orc':'rec'}">${open?'PDF orçamento':'PDF recibo'}</button>${isPJ(p)?`<button class="btn ghost sm" data-act="nf" data-id="${p.id}">${p.nf?'Nota fiscal':'Dados para nota'}</button>`:''}${saldo(p)>0.5&&!open?`<button class="btn ghost sm" data-act="pagar" data-id="${p.id}">Receber</button>`:''}<button class="btn ghost sm" data-act="perder-c" data-id="${p.id}">${open?'Perdida':'Cancelar'}</button>`;
+  const sec=`${p.status==='entregue'&&!p.aval?`<button class="btn sm" data-act="aval-late" data-id="${p.id}">Pedir avaliação</button>`:''}<button class="btn ghost sm" data-act="edit" data-id="${p.id}">Editar</button>${['aguardando','confirmado','producao','pronto','saiu','entregue'].includes(p.status)?`<button class="btn ghost sm" data-act="voltar" data-id="${p.id}">Voltar etapa</button>`:''}<button class="btn ghost sm" data-act="doc" data-id="${p.id}" data-t="${open?'orc':'rec'}">${open?'PDF orçamento':'PDF recibo'}</button>${isPJ(p)?`<button class="btn ghost sm" data-act="nf" data-id="${p.id}">${p.nf?'Nota fiscal':'Dados para nota'}</button>`:''}${saldo(p)>0.5&&!open?`<button class="btn ghost sm" data-act="pagar" data-id="${p.id}">Receber</button>`:''}<button class="btn ghost sm" data-act="perder-c" data-id="${p.id}">${open?'Perdida':'Cancelar'}</button>`;
   return `<div class="tk ${open?'new':''}"><div class="h"><div><div class="num">#${pad(p.num)} · ${esc(p.origem)}</div><div class="nm">${esc(p.cliente)}</div></div><span class="badge ${STC[p.status]}">${ST[p.status]}</span></div>
    ${itPanel(p)?itensHTML(p):`<div class="s" style="margin:6px 0">${p.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(' · ')}</div>`}
    <div class="chips"><span class="badge">${p.entrega==='entrega'?'Entrega':'Retirada'} · ${itPanel(p)&&proxData(p)!==p.data?'próxima '+wd(proxData(p))+' '+fmtD(proxData(p)):wd(p.data)+' '+fmtD(p.data)} às ${p.hora}</span>${cap?'<span class="badge bad">Dia lotado</span>':''}${open?`<span class="badge gold">${diffD(TODAY,p.criado)} ${diffD(TODAY,p.criado)===1?'dia':'dias'} sem fechar</span>`:''}${p.status==='entregue'?`<span class="badge ${p.aval?'ok':'gold'}">${p.aval?'Avaliação pedida '+fmtD(p.aval.d):'Avaliação pendente'}</span>`:''}${isPJ(p)?`<span class="badge ${p.nf?'ok':'wine'}">${p.nf?'NF '+esc(p.nf.num):'Empresa: NF obrigatória'}</span>`:''}</div>
@@ -1432,10 +1432,28 @@ function gEnc(){
 
 
 /* ---- ações de encomenda ---- */
+function estornar(p){
+  const lg=p.baixaLog;if(!lg){p.baixado=false;return false}
+  Object.entries(lg.pr||{}).forEach(([id,t])=>{const x=prod(id);if(x)x.estoque=(x.estoque||0)+t});
+  Object.entries(lg.use||{}).forEach(([r,q])=>{const [t,id]=r.split(':');const o=t==='m'?mat(id):inter(id);if(o)o.estoque=Number((o.estoque+q).toFixed(3))});
+  p.baixado=false;delete p.baixaLog;return true;
+}
+function voltarEtapa(id){
+  const p=PED.find(x=>x.id===id);if(!p)return;
+  const ord=['orcamento','aguardando','confirmado','producao','pronto','saiu','entregue'];
+  let i=ord.indexOf(p.status);if(i<1)return;
+  let prv=ord[i-1];if(p.status==='entregue'&&p.entrega!=='entrega')prv='pronto';if(p.status==='pronto'&&false)prv=prv;
+  const de=p.status;let msg='Voltou para: '+ST[prv]+'.';
+  if(de==='producao'&&p.baixado){const ok=estornar(p);msg+=ok?' O estoque baixado foi devolvido.':' Atenção: o estoque dessa encomenda já tinha sido baixado e não pôde ser devolvido automaticamente.'}
+  if(de==='entregue'&&p.itens.some(it=>it.ent))msg+=' Os itens marcados como entregues continuam marcados.';
+  p.status=prv;log(`Encomenda #${pad(p.num)} (${p.cliente}): voltou de ${ST[de]} para ${ST[prv]}`);render();toast(msg);
+}
 function baixar(p){
   const use={};
   const falta=[],resumo=[];
-  p.itens.forEach(it=>{const pr=prod(it.id);let n=it.qtd;if(pr.tipo==='pronta'&&(pr.estoque||0)>0){const t=Math.min(pr.estoque,it.qtd);pr.estoque-=t;n=it.qtd-t;resumo.push(`${pr.nome.split(',')[0]} −${t} un (pronta entrega)`)}pr.receita.forEach(([r,q])=>{use[r]=(use[r]||0)+q*n})});
+  const lg={pr:{},use:{}};p.baixaLog=lg;
+  p.itens.forEach(it=>{const pr=prod(it.id);let n=it.qtd;if(pr.tipo==='pronta'&&(pr.estoque||0)>0){const t=Math.min(pr.estoque,it.qtd);pr.estoque-=t;lg.pr[it.id]=(lg.pr[it.id]||0)+t;n=it.qtd-t;resumo.push(`${pr.nome.split(',')[0]} −${t} un (pronta entrega)`)}pr.receita.forEach(([r,q])=>{use[r]=(use[r]||0)+q*n})});
+  p.baixaLog.use=use;
   Object.entries(use).forEach(([r,q])=>{const [t,id]=r.split(':');const o=t==='m'?mat(id):inter(id);o.estoque=Number((o.estoque-q).toFixed(3));if(o.estoque<0)falta.push(o.nome);resumo.push(`${o.nome} −${num(q)}${t==='m'?o.un:'g'}`)});
   p.baixado=true;return{falta,resumo};
 }
@@ -2477,6 +2495,7 @@ document.addEventListener('click',e=>{
   else if(k==='vd-p'||k==='vd-m'){const vd=vdSt(),id=a.dataset.id,n=Math.max(0,(vd.q[id]||0)+(k==='vd-p'?1:-1));vd.q[id]=n;const e2=$('#vq_'+id);if(e2)e2.textContent=n;vdTot()}
   else if(k==='vd-lancar'){vdLancar()}
   else if(k==='vd-chip'){const vd=vdSt();vd.od=a.dataset.n;vd.ov=a.dataset.v;const o1=$('#vdOd'),o2=$('#vdOv');if(o1)o1.value=vd.od;if(o2){o2.value=vd.ov;o2.focus()}vdTot()}
+  else if(k==='voltar'){voltarEtapa(a.dataset.id)}
   else if(k==='item-ent'){const p=PED.find(x=>x.id===a.dataset.id),it=p&&p.itens[Number(a.dataset.ix)];if(!it)return;
     if(!p.baixado){const rb=baixar(p);toast('Estoque baixado: '+rb.resumo.slice(0,3).join(', ')+(rb.resumo.length>3?'…':'')+(rb.falta.length?'. Faltou: '+rb.falta.join(', '):''))}
     it.ent=TODAY;log(`Encomenda #${pad(p.num)} (${p.cliente}): item entregue (${it.nome})`);
