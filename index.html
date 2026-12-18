@@ -33,7 +33,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Leitor Paixão Doces v2 para WhatsApp Web.
    Só lê. Não envia nada, não cria elementos na página do WhatsApp, não grava nada no navegador
    e não deixa variáveis globais. O painel abre numa janela separada. */
-var V='2.1',W=window,D=document;
+var V='2.2',W=window,D=document;
 function safe(fn){return function(){try{var r=fn.apply(this,arguments);if(r&&r.then)r.then(null,function(){});return r}catch(e){}}}
 var pop;
 try{pop=W.open('','pdLeitorPaixaoDoces','popup=yes,width=410,height=780,left='+Math.max(0,(screen.availWidth||1400)-430)+',top=30')}catch(e){pop=null}
@@ -71,7 +71,11 @@ function rowInfo(r){
   var naoLida=false,fixada=false;[].slice.call(r.querySelectorAll('[aria-label],[data-icon]')).forEach(function(x){var a=(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('data-icon')||'');if(/n[aã]o lida|unread/i.test(a))naoLida=true;if(/pinned|fixad/i.test(a))fixada=true});
   var grupo=!!r.querySelector('[data-icon*="group"],[data-icon*="community"]');
   return{nome:nome,data:data,prev:prev,naoLida:naoLida,fixada:fixada,grupo:grupo}}
-function headerTitle(){var h=D.querySelector('#main header');if(!h)return'';var s=h.querySelector('span[title]')||h.querySelector('span[dir="auto"]');return s?(s.getAttribute('title')||s.textContent||''):''}
+var UIRX=/clique (aqui )?para|click (here )?(to|for)|dados do contato|contact info|visto por [uú]ltimo|last seen|^online$|digitando|typing|gravando|recording|^conta comercial$|business account/i;
+function headerTitle(){var h=D.querySelector('#main header');if(!h)return'';
+  var c=[].slice.call(h.querySelectorAll('span[title],span[dir="auto"],div[title]')).map(function(s){return(s.getAttribute('title')||s.textContent||'').trim()}).filter(function(t){return t&&!UIRX.test(t)});
+  if(c.length)return c[0];
+  var p=pane(),sel=p&&p.querySelector('[aria-selected="true"] span[title]');return sel?sel.getAttribute('title'):''}
 function headerSub(){var h=D.querySelector('#main header');if(!h)return'';var s=[].slice.call(h.querySelectorAll('span[title],span[dir="auto"]'));return s.length>1?(s[1].getAttribute('title')||s[1].textContent||''):''}
 function parsePre(a){
   var m=String(a||'').match(/^\[(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s*m\.?)?,\s*(\d{1,4})[\/.\-](\d{1,2})[\/.\-](\d{1,4})\]\s*(.*?):\s*$/i);if(!m)return null;
@@ -86,7 +90,10 @@ function readMsgs(){
     var box=x.closest('.message-out')?'nos':x.closest('.message-in')?'cli':null;
     var idEl=x.closest('[data-id]'),id=idEl?idEl.getAttribute('data-id'):'';
     if(!box&&id)box=/^true_/.test(id)?'nos':/^false_/.test(id)?'cli':null;
-    var t=x.querySelector('.selectable-text');t=(t&&t.innerText)||x.innerText||x.textContent||'';
+    var Q='.quoted-mention,[aria-label*="itada"],[aria-label*="uoted"],[data-testid*="quoted"],[data-pre-plain-text] [role="button"]';
+    var ss=[].slice.call(x.querySelectorAll('.selectable-text')).filter(function(s){return!s.closest(Q)&&!(s.parentElement&&s.parentElement.closest('.selectable-text'))});
+    var t=ss.length?(ss[ss.length-1].innerText||''):'';
+    if(!t.trim()){var full=x.innerText||x.textContent||'',qs=[].slice.call(x.querySelectorAll(Q));qs.forEach(function(q){var qt=(q.innerText||'').trim();if(qt)full=full.replace(qt,'')});t=full}
     if(!t.trim()){var cx=x.closest('[data-id]')||x.parentElement;t=cx?(cx.innerText||''):''}
     t=t.replace(/\s+\n/g,'\n').replace(/\n?\d{1,2}:\d{2}(\s*[ap]\.?\s*m\.?)?\s*$/i,'').trim();
     var k=id||info.d+info.h+t.slice(0,40);if(seen[k])return;seen[k]=1;
@@ -1023,11 +1030,14 @@ const MSG0={
  campanha:'Olá! Já estamos abrindo as encomendas de {campanha}. As vagas por dia são limitadas e a data fecha rápido. Quer que eu envie o cardápio e os valores?',
  op_semresp:'Olá, {nome}. Pedimos desculpas pela demora no retorno. Como podemos ajudar? Seguimos à disposição para a sua encomenda.\nPaixão Doces',
  op_perdeu:'Olá, {nome}. Agradecemos o seu interesse. Embora não tenhamos conseguido atender ao pedido anterior, temos outras opções disponíveis que podem lhe agradar. Podemos enviar o cardápio do dia e separar algo para você?\nPaixão Doces',
- op_semfechar:'Olá, {nome}. Agradecemos o seu contato com a Paixão Doces. Alguma das opções que enviamos lhe agradou? Podemos separar o seu pedido ou reservar a data para você.\nPaixão Doces',
- op_esfriou:'Olá, {nome}. Gostaríamos de saber se conseguiu avaliar as informações que enviamos. Podemos reservar a sua encomenda? Seguimos à disposição.\nPaixão Doces',
+ rot_cardapio:'Olá, {nome}. Agradecemos o seu contato com a Paixão Doces. Segue o nosso cardápio com os valores.\n\nQual opção separamos para você? E seria para retirada ou entrega?',
+ rot_fechamento:'Perfeito, {nome}. Para confirmar, nos informe a data e o horário. Nas encomendas, solicitamos um sinal de 50% via Pix e a sua data fica reservada. Prefere retirar ou receber em casa?',
+ rot_follow1:'Olá, {nome}. Conseguiu ver o cardápio que enviamos? Se quiser, já separamos para você, pois a produção do dia é limitada.',
+ rot_follow2:'Olá, {nome}. Ainda temos disponibilidade para esta semana. Podemos reservar a sua encomenda? Basta nos dizer o dia e a opção escolhida.\nPaixão Doces',
+ rot_nao:'Hoje não temos {item}, mas temos outras opções prontas que podem lhe agradar: [escreva as opções do dia]. Separamos alguma para você?',
  op_futuro:'Olá, {nome}. Conforme prometido, informamos que já estamos aceitando encomendas de {item}. Podemos reservar para você?\nPaixão Doces'};
 const MSG={...MSG0};
-const MSGN={orcGrupo:'Orçamento unificado (vários pedidos, várias datas)',apres:'Apresentação do orçamento (texto do PDF)',aval:'Pedido de avaliação no Google (ao entregar)',orcamento:'Orçamento enviado',followup:'Cobrar resposta do orçamento',sinal:'Cobrar o sinal',saiu:'Aviso de saída para entrega',pos:'Pós-venda',reativar:'Reativar cliente sumido',vip:'Cliente VIP',novo:'Cliente novo ou recorrente',data:'Lembrar data comemorativa',mimo:'Mimo de indicação ou fidelidade',campanha:'Aviso de campanha',op_semresp:'WhatsApp: cliente sem resposta',op_perdeu:'WhatsApp: recuperar venda perdida na resposta',op_semfechar:'WhatsApp: pediu cardápio ou preço e não fechou',op_esfriou:'WhatsApp: sem retorno após os valores',op_futuro:'WhatsApp: avisar quando voltar'};
+const MSGN={orcGrupo:'Orçamento unificado (vários pedidos, várias datas)',apres:'Apresentação do orçamento (texto do PDF)',aval:'Pedido de avaliação no Google (ao entregar)',orcamento:'Orçamento enviado',followup:'Cobrar resposta do orçamento',sinal:'Cobrar o sinal',saiu:'Aviso de saída para entrega',pos:'Pós-venda',reativar:'Reativar cliente sumido',vip:'Cliente VIP',novo:'Cliente novo ou recorrente',data:'Lembrar data comemorativa',mimo:'Mimo de indicação ou fidelidade',campanha:'Aviso de campanha',op_semresp:'WhatsApp: cliente sem resposta',op_perdeu:'WhatsApp: recuperar venda perdida na resposta',rot_cardapio:'Roteiro 1: resposta a quem pede cardápio',rot_fechamento:'Roteiro 2: fechamento (data, entrega e sinal)',rot_follow1:'Roteiro 3: retomada no mesmo dia',rot_follow2:'Roteiro 4: retomada no dia seguinte',rot_nao:'Roteiro 5: quando não tiver o item',op_futuro:'WhatsApp: avisar quando voltar'};
 const mfill=(k,v)=>(MSG[k]!=null?MSG[k]:MSG0[k]).replace(/\{(\w+)\}/g,(m,x)=>v[x]!=null?v[x]:m);
 const EXPED={id:'ex',num:1,cliente:'Maria Souza',tel:'(17) 90000-0000',criado:TODAY,data:addD(5),hora:'15:00',status:'orcamento',itens:[{id:'x',nome:'Cento de docinhos',qtd:2,preco:150}],entrega:'retirada',taxa:0,pag:[],sinal:0};
 const pv=p=>({nome:p.cliente.split(' ')[0],data:fmtD(p.data),hora:p.hora,total:brl(tot(p)),sinal:brl(tot(p)*CFG.sinal),itens:p.itens.map(i=>`• ${i.qtd}× ${i.nome}: ${brl(i.qtd*i.preco)}`).join('\n'),pix:PIX.chave,num:pad(p.num),link:LINKS.aval,validade:fmtD(orcAte(p)),entrega:p.entrega==='entrega'?`Entrega: ${brl(p.taxa||0)}${p.endereco?' ('+p.endereco+')':''}`:'Retirada no local'});
@@ -1165,6 +1175,7 @@ function gEntregas(){
 /* ---------- ações recomendadas ---------- */
 function acoes(){
   const a=[];
+  {const dia=INSTA.dias&&INSTA.dias[TODAY]||{};if(!dia.post&&dd(TODAY).getDay()!==0)a.push({tag:'Instagram',cor:'gold',t:'Publicação de hoje no Instagram',m:'O roteiro, a legenda e os stories do dia estão prontos, montados com a agenda e os bolos mais pedidos.',btn:`<button class="btn sm" data-act="gtab" data-v="insta">Ver o Instagram do dia</button>`})}
   {const ab=OPOR.filter(o=>o.status==='aberta'&&(o.prazo||TODAY)<=TODAY),sr=ab.filter(o=>o.tipo==='semresp').length;if(ab.length)a.push({tag:'Vendas',cor:'wine',t:`${ab.length} oportunidade${ab.length>1?'s':''} do WhatsApp para hoje`,m:sr?`${sr} cliente${sr>1?'s':''} sem resposta. Comece por ${sr>1?'eles':'ele'}: cada hora de espera esfria a venda.`:'Clientes que pediram cardápio ou preço e não fecharam, com a mensagem pronta.',btn:`<button class="btn sm" data-act="gtab" data-v="oport">Ver plano de ação</button>`})}
   PED.filter(p=>p.status==='orcamento'&&diffD(TODAY,p.criado)>=2).sort((x,y)=>tot(y)-tot(x)).slice(0,3).forEach(p=>a.push({tag:'Receita',cor:'wine',t:`Cobrar resposta do orçamento de ${p.cliente}`,m:`${brl(tot(p))} parados há ${diffD(TODAY,p.criado)} dias. Quem não responde costuma só ter esquecido.`,btn:waBtn(p.tel,mfill('followup',pv(p)),'Cobrar no WhatsApp')}));
   PED.filter(p=>p.status==='aguardando').forEach(p=>a.push({tag:'Receita',cor:'wine',t:`Garantir o sinal de ${p.cliente}`,m:`Sem sinal a data não está reservada. Sinal de ${pct(CFG.sinal)}: ${brl(tot(p)*CFG.sinal)}.`,btn:waBtn(p.tel,mfill('sinal',pv(p)),'Pedir sinal')}));
@@ -1238,10 +1249,10 @@ function saveEnc(){
 /* ===================== OPORTUNIDADES DO WHATSAPP ===================== */
 /* As conversas vêm do leitor do WhatsApp Web (só leitura). O app guarda apenas o resumo de cada oportunidade, nunca a conversa inteira. */
 const OPOR=[];const OPRUN={runs:[]};
-const NT=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu,'').replace(/[“”"]/g,'').replace(/\s+/g,' ').trim();
+const NT=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu,'').replace(/[“”"]/g,'').replace(/([a-z])\1{2,}/g,'$1').replace(/\s+/g,' ').trim();
 const ORX={
  info:/^tem .{2,40}\?|\btem .{2,30} (hoje|ai|disponivel|pronta entrega)|cardapio|\bmenu\b|preco|\bvalor|quanto (custa|fica|sai|e\b|eh|seria|ta\b|esta|cobra)|orcamento|o qu?e (voce|vc|voces|vcs)? ?(tem|teria)|oque (voce|vc|voces|vcs)? ?(tem|teria)|tem hoje|tem pra hoje|tem para hoje|tem (disponivel|pronta|algum|alguma|bolo|doce|salgado|torta)|disponive(l|is)|sabores|opcoes|(voces|vcs|vc|voce) (fazem|faz|trabalham)|faz(em)? (bolo|doce|salgado|encomenda|torta|kit|cento)|aceita(m)? encomenda|da pra fazer|consegue(m)? fazer|tabela/,
- fechouCli:/\bpix\b|comprovante|paguei|transferi|\bpode (fazer|separar|reservar|mandar|enviar|confirmar|ser|entregar)\b|vou querer|\bquero (sim|o |a |os |as |um |uma |\d|esse|essa|esses|essas|encomendar)|\bfechad|\bfechar\b|separa (pra|para)|reserva (pra|para)|meu endereco|endereco (e|eh)\b|vou buscar|vou retirar|vou pegar|passo (ai|pra pegar|para pegar|la)|encomendar|manda (o |a |um |uma |\d)/,
+ fechouCli:/deu certo|deu sim|consegui (pagar|fazer|transferir)|\bpix\b|comprovante|paguei|transferi|\bpode (fazer|separar|reservar|mandar|enviar|confirmar|ser|entregar)\b|vou querer|\bquero (sim|o |a |os |as |um |uma |\d|esse|essa|esses|essas|encomendar)|\bfechad|\bfechar\b|separa (pra|para)|reserva (pra|para)|meu endereco|endereco (e|eh)\b|vou buscar|vou retirar|vou pegar|passo (ai|pra pegar|para pegar|la)|encomendar|manda (o |a |um |uma |\d)/,
  fechouNos:/recebemos|recebido|confirmad[oa]|anotad[oa]|agendad[oa]|reservad[oa]|separad[oa] (para|pra)/,
  nega:/\bnao (temos|tem|fazemos|faco|trabalhamos|vamos conseguir|conseguimos|consigo|da|vai dar|estamos fazendo|estamos aceitando)\b|\bhoje nao\b|\bacab(ou|aram)\b|esgot\w*|sem (vaga|agenda|disponibilidade)|agenda (cheia|fechada|lotada)|vamos retornar|voltamos (a|com|em)|retornamos|so (em|no|na|a partir|depois|semana que vem|mes que vem|ano que vem)\b|ainda nao (temos|fazemos|estamos)/,
  oferta:/\btemos\b|\btenho\b|podemos|\bposso\b|que tal|sugiro|separar|reservar|prefere|quer (que|algum|alguma|ver)|gostaria/,
@@ -1266,9 +1277,25 @@ function opQuando(t,base){
   return plus(30)}
 const opHoras=(d,h)=>{const t=new Date(d+'T'+(h||'12:00')+':00');return Math.max(0,Math.round((Date.now()-t)/36e5))};
 const opEspera=hs=>hs<1?'há menos de 1 hora':hs<24?`há ${hs} hora${hs>1?'s':''}`:`há ${Math.round(hs/24)} dia${Math.round(hs/24)>1?'s':''}`;
-const opTemEnc=(nome,tel,desde)=>{const n=NT(nome),t=onlyD(tel).slice(-8);return PED.some(p=>(p.criado||p.data||'')>=(desde||'0')&&((n&&NT(p.cliente)===n)||(t.length===8&&onlyD(p.tel).slice(-8)===t)))};
+const opNome=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\b(cliente|cli|clt|whats|zap)\b/g,' ').replace(/([a-z])\1+/g,'$1').replace(/\s+/g,' ').trim();
+const opMesmo=(a,b)=>{a=opNome(a).split(' ').filter(Boolean);b=opNome(b).split(' ').filter(Boolean);if(!a.length||!b.length||a[0]!==b[0])return false;if(a.length===1||b.length===1)return true;return a.slice(1).some(x=>b.includes(x))};
+const opTemEnc=(nome,tel)=>{const t=onlyD(tel).slice(-8),lim=addD(-60);return PED.some(p=>((p.criado||'')>=lim||(p.data||'')>=lim)&&(opMesmo(nome,p.cliente)||(t.length===8&&onlyD(p.tel).slice(-8)===t)))};
+const OPUI=/clique (aqui )?para|click (here )?(to|for)|dados do contato|contact info|^conta comercial$|business account/i;
 const opCurto=s=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>160?s.slice(0,157)+'…':s};
 
+/* como foi o atendimento de quem pediu cardápio, preço ou disponibilidade */
+function opRoteiro(T){
+  const i=T.findIndex(m=>m.de==='cli'&&ORX.info.test(m.n));if(i<0)return null;
+  const depois=T.slice(i+1),nos=depois.filter(m=>m.de==='nos'),r={pediu:1};
+  const min=(a,b)=>Math.round((new Date(b.d+'T'+(b.h||'12:00'))-new Date(a.d+'T'+(a.h||'12:00')))/6e4);
+  const resp=nos[0];r.resp=resp?Math.max(0,min(T[i],resp)):null;r.semResp=!resp;
+  r.preco=nos.some(m=>ORX.preco.test(m.n)||(m.t.match(/\n/g)||[]).length>=2);
+  r.pergunta=nos.some(m=>/\?\s*$/.test(m.t.trim())||/\b(qual|quais|quantos|quantas|para quando|pra quando|que dia|separamos|separo|reservamos|reservo|posso anotar|fechamos|vamos fechar|prefere)\b/.test(m.n));
+  r.passo=nos.some(m=>/\b(dia|data|horario|hora|retirada|retirar|entrega|entregamos|pix|sinal|endereco)\b/.test(m.n));
+  r.urgencia=nos.some(m=>/ultim[oa]s|vagas?|restam|limitad|garant|agenda (esta )?(fechando|quase)|so ate|ate (hoje|amanha)|esgota/.test(m.n));
+  let follow=false;for(let j=1;j<depois.length;j++){const a=depois[j-1],b=depois[j];if(a.de==='nos'&&b.de==='nos'&&min(a,b)>=90){follow=true;break}}
+  const ult=T[T.length-1];r.clienteSumiu=ult.de==='nos';r.follow=follow;
+  return r}
 function classificar(c){
   const base={nome:c.nome||'Sem nome',tel:onlyD(c.tel||''),chave:NT(c.nome)+'|'+onlyD(c.tel||'').slice(-8)};
   if(c.naoLida)return{ops:[{...base,tipo:'semresp',motivo:'Mensagem ainda não lida no WhatsApp.',resumo:opCurto(c.prev),ultima:(c.prevData||TODAY)+' '}],analisada:true,flags:['semresp']};
@@ -1284,6 +1311,8 @@ function classificar(c){
   const fechou=cli.some(m=>ORX.fechouCli.test(m.n))||T.some(m=>m.de==='nos'&&ORX.fechouNos.test(m.n));
   const pediu=cli.some(m=>ORX.info.test(m.n));
   const indeciso=cli.slice(-3).some(m=>ORX.indeciso.test(m.n));
+  const posVenda=T.some(m=>m.de==='nos'&&/g\.page|avali|saiu para (a )?entrega|(esta|ficou) pront[oa]|pronto para retirada|foi entregue|entregamos/.test(m.n))||cli.some(m=>/delicia|maravilh|surreal|perfeito demai|ficou perfeit|ficou lind|amei|amamos|amaram|muito bom|muito boa|estava (otimo|otima|perfeito|lindo|linda|uma delicia)|sucesso|elogi|nota 10|todo mundo gostou|gostaram/.test(m.n));
+  const rot=opRoteiro(T);
   /* resposta negativa sem oferecer alternativa */
   let perdeu=false,negMsg=null,negI=-1;
   T.forEach((m,i)=>{if(m.de==='nos'&&ORX.nega.test(m.n)){negI=i;negMsg=m}});
@@ -1294,19 +1323,21 @@ function classificar(c){
     let j=i,perg=false;while(j<T.length&&T[j].de==='nos'){if(/\?/.test(T[j].t))perg=true;j++}if(!perg)semPergunta=true});
   if(semPergunta)flags.push('semPergunta');if(perdeu)flags.push('perdeu');if(indeciso)flags.push('indeciso');
   const extras=[perdeu&&negMsg?`Vocês responderam "${opCurto(negMsg.t).slice(0,90)}" sem oferecer outra opção.`:'',semPergunta?'A lista ou o preço foi enviado sem pergunta de fechamento.':'',indeciso?'O cliente disse que ia pensar ou avisar.':''].filter(Boolean).join(' ');
-  if(esperando){flags.push('semresp');ops.push({...base,tipo:'semresp',motivo:`Cliente esperando ${opEspera(opHoras(last.d,last.h))}.`+(extras?' '+extras:''),resumo,ultima})}
-  else if(fechou){if(!opTemEnc(c.nome,c.tel,T[0].d))ops.push({...base,tipo:'lancar',motivo:'A conversa indica venda fechada (pedido, Pix ou confirmação), mas não há encomenda lançada para este cliente.',resumo,ultima})}
+  if(esperando&&!(posVenda&&!/\?/.test(last.t))){flags.push('semresp');ops.push({...base,tipo:'semresp',motivo:`Cliente esperando ${opEspera(opHoras(last.d,last.h))}.`+(extras?' '+extras:''),resumo,ultima})}
+  else if(posVenda){}
+  else if(fechou){if(!opTemEnc(c.nome,c.tel))ops.push({...base,tipo:'lancar',motivo:'A conversa indica venda fechada (pedido, Pix ou confirmação), mas não há encomenda lançada para este cliente.',resumo,ultima})}
   else if(perdeu){ops.push({...base,tipo:'perdeu',motivo:extras,resumo,ultima})}
   else if(last.de==='nos'&&listaOuPreco&&diffD(TODAY,last.d)>=1){flags.push('semfechar');ops.push({...base,tipo:'esfriou',motivo:`Vocês enviaram valores ou o cardápio há ${diffD(TODAY,last.d)} dia${diffD(TODAY,last.d)>1?'s':''} e o cliente não respondeu.`+(semPergunta?' A mensagem não terminou com pergunta de fechamento.':''),resumo,ultima})}
   else if(pediu||listaOuPreco||indeciso){flags.push('semfechar');ops.push({...base,tipo:'semfechar',motivo:'Pediu cardápio, preço ou disponibilidade e não fechou.'+(extras?' '+extras:''),resumo,ultima})}
   /* interesse futuro: "vamos retornar com os salgados em janeiro" */
   const fut=T.filter(m=>m.de==='nos'&&ORX.futuro.test(m.n)&&(ORX.nega.test(m.n)||/retorn|volt/.test(m.n)));
-  if(fut.length&&!fechou){const fm=fut[fut.length-1],k=T.indexOf(fm),ctx=T.slice(Math.max(0,k-4),k+1).map(m=>m.n).join(' ');
+  if(fut.length&&!fechou&&!posVenda){const fm=fut[fut.length-1],k=T.indexOf(fm),ctx=T.slice(Math.max(0,k-4),k+1).map(m=>m.n).join(' ');
     const item=opoItem(fm.n)||opoItem(ctx);ops.push({...base,tipo:'futuro',item:item||'',quando:opQuando(fm.n,fm.d),motivo:`Quer ${item||'um item que estava indisponível'}. Vocês prometeram retorno: "${opCurto(fm.t).slice(0,80)}".`,resumo:'',ultima});flags.push('futuro')}
-  return{ops,analisada:true,flags}}
+  return{ops,analisada:true,flags,rot:posVenda?null:rot,fechou}}
 
 function opMsg(o){const nome=(o.nome||'').split(' ')[0];const v={nome:/^\+?\d/.test(nome)?'':nome,item:o.item||'os itens do cardápio'};
-  const k={semresp:'op_semresp',perdeu:'op_perdeu',semfechar:'op_semfechar',esfriou:'op_esfriou',futuro:'op_futuro'}[o.tipo];if(!k)return'';
+  const dias=o.ultima?diffD(TODAY,o.ultima.slice(0,10)):0;
+  const k={semresp:'op_semresp',perdeu:'op_perdeu',semfechar:dias<1?'rot_follow1':'rot_follow2',esfriou:dias<1?'rot_follow1':'rot_follow2',futuro:'op_futuro'}[o.tipo];if(!k)return'';
   return mfill(k,v).replace(/^Olá, \./,'Olá.').replace(/ ,/g,',')}
 function importarAnalise(txt){
   let d;try{d=typeof txt==='string'?JSON.parse(txt.trim()):txt}catch(e){throw new Error('O texto colado não é um resultado do leitor. Use "Copiar resultado" no WhatsApp Web e cole de novo.')}
@@ -1314,7 +1345,13 @@ function importarAnalise(txt){
   {let tot=0,sem=0,vaz=0;d.conversas.forEach(c=>(c.msgs||[]).forEach(m=>{tot++;if(m.de!=='cli'&&m.de!=='nos')sem++;if(!String(m.t||'').trim())vaz++}));
    if(tot&&(sem+vaz)/tot>.5)throw new Error(`O leitor trouxe ${tot} mensagens, mas em ${sem} não identificou quem enviou e em ${vaz} não pegou o texto. Nada foi importado. Atualize o favorito (Instalar o leitor > arraste de novo para a barra, substituindo o antigo) e rode de novo. Se continuar, clique em Diagnóstico no leitor com uma conversa aberta e envie o texto.`)}
   const rid=uid(),cont={semresp:0,perdeu:0,semfechar:0,lancar:0,esfriou:0,futuro:0},fl={semPergunta:0,perdeu:0,indeciso:0,semresp:0},vistos=new Set();let novas=0,atual=0,resolv=0,lidas=0;
-  d.conversas.forEach(c=>{const r=classificar(c);if(!r.analisada)return;lidas++;
+  const perg={};const PGX={kg:/\bkg\b|quilo|quantas pessoas|serve quantos|tamanho/,pronta:/pronta entrega|tem hoje|tem pra hoje|tem para hoje|o qu?e (voce|vc|voces|vcs)? ?tem/,sabores:/sabor/,entrega:/entrega|taxa|frete|delivery|entregam/,prazo:/antecedencia|prazo|da tempo|consegue (pra|para)/,preco:/preco|valor|quanto/,cardapio:/cardapio|menu/};
+  const rot={pediu:0,fechou:0,respN:0,respSoma:0,lenta:0,semResp:0,semPreco:0,semPergunta:0,semPasso:0,semUrg:0,semFollow:0,sumiu:0};
+  for(let i=OPOR.length-1;i>=0;i--)if(OPUI.test(OPOR[i].nome||''))OPOR.splice(i,1);
+  d.conversas.forEach(c=>{if(OPUI.test(c.nome||''))return;const r=classificar(c);if(!r.analisada)return;lidas++;
+    (c.msgs||[]).filter(m=>m.de==='cli').forEach(m=>{const n=NT(m.t);Object.keys(PGX).forEach(k=>{if(PGX[k].test(n))perg[k]=(perg[k]||0)+1})});
+    if(r.rot){const x=r.rot;rot.pediu++;if(r.fechou)rot.fechou++;if(x.resp!=null){rot.respN++;rot.respSoma+=Math.min(x.resp,24*60);if(x.resp>30)rot.lenta++}if(x.semResp)rot.semResp++;
+      if(!r.fechou){if(!x.preco)rot.semPreco++;if(!x.pergunta)rot.semPergunta++;if(!x.passo)rot.semPasso++;if(!x.urgencia)rot.semUrg++;if(x.clienteSumiu){rot.sumiu++;if(!x.follow)rot.semFollow++}}}
     const ch=NT(c.nome)+'|'+onlyD(c.tel||'').slice(-8);vistos.add(ch);(r.flags||[]).forEach(f=>{if(fl[f]!=null)fl[f]++});
     const tipos=new Set(r.ops.map(o=>o.tipo+(o.item||'')));
     OPOR.filter(o=>o.chave===ch&&o.status==='aberta'&&o.tipo!=='futuro'&&!tipos.has(o.tipo)).forEach(o=>{o.status='resolvida';o.fim=TODAY;resolv++});
@@ -1322,7 +1359,7 @@ function importarAnalise(txt){
       const ex=OPOR.find(x=>x.chave===ch&&x.tipo===o.tipo&&(o.tipo!=='futuro'||x.item===o.item)&&(x.status==='aberta'||(x.ultima||'')>=o.ultima));
       if(ex){if(ex.status==='aberta'){Object.assign(ex,{motivo:o.motivo,resumo:o.resumo,ultima:o.ultima,tel:ex.tel||o.tel,quando:o.quando||ex.quando,rodada:rid});atual++}}
       else{OPOR.push({id:uid(),...o,status:'aberta',criado:TODAY,prazo:o.tipo==='futuro'?o.quando:TODAY,rodada:rid});novas++}})});
-  OPRUN.runs=OPRUN.runs||[];OPRUN.runs.unshift({id:rid,d:TODAY,h:new Date().toTimeString().slice(0,5),de:d.periodo&&d.periodo.de,ate:d.periodo&&d.periodo.ate,modo:d.periodo&&d.periodo.modo,lidas,cont,fl,novas});OPRUN.runs=OPRUN.runs.slice(0,60);
+  OPRUN.runs=OPRUN.runs||[];OPRUN.runs.unshift({id:rid,d:TODAY,h:new Date().toTimeString().slice(0,5),de:d.periodo&&d.periodo.de,ate:d.periodo&&d.periodo.ate,modo:d.periodo&&d.periodo.modo,lidas,cont,fl,novas,rot,perg});OPRUN.runs=OPRUN.runs.slice(0,60);
   /* mantém o tamanho sob controle: concluídas com mais de 120 dias saem */
   const lim=addD(-120);for(let i=OPOR.length-1;i>=0;i--){const o=OPOR[i];if(o.status!=='aberta'&&(o.fim||o.criado)<lim)OPOR.splice(i,1)}
   log(`Análise do WhatsApp importada: ${lidas} conversas, ${novas} oportunidades novas`);
@@ -1336,6 +1373,28 @@ const OPEX={v:1,periodo:{de:TODAY,ate:TODAY,modo:'mov'},conversas:[
  {nome:'Luiza Prado',tel:'',naoLida:true,prevData:TODAY,prev:'Oi, ainda tem pudim hoje?',msgs:[]}]};
 
 function opLista(){return ui.opEx||OPOR}
+const ROTPASSOS=[['rot_cardapio','Em até 15 minutos','Cardápio com valores e uma pergunta de fechamento.'],['rot_fechamento','Quando o cliente escolher','Data, retirada ou entrega e sinal. O cliente sai da conversa com a compra feita.'],['rot_follow1','2 a 3 horas sem resposta','Lembrete curto. O plano de ação usa esta mensagem no mesmo dia.'],['rot_follow2','No dia seguinte','Última retomada, com opção concreta. O plano de ação usa esta a partir do dia seguinte.'],['rot_nao','Quando não tiver o item','Diga o que tem no lugar, nunca só "não temos".']];
+const opTxt=k=>mfill(k,{nome:'',item:'salgados'}).replace(/^Olá, \./,'Olá.').replace(/^Perfeito, \./,'Perfeito.').replace(/ ,/g,',');
+function opRotSug(runs){
+  const R=runs.filter(r=>r.d>=addD(-30)&&r.rot).reduce((a,r)=>{Object.keys(r.rot).forEach(k=>a[k]=(a[k]||0)+r.rot[k]);a.perdeu+=(r.fl&&r.fl.perdeu)||0;return a},{perdeu:0});
+  if(!R.pediu)return`<div class="card full"><p class="ph2">Como melhorar o roteiro de vendas</p><p class="hint" style="margin:0">As sugestões aparecem depois da próxima análise, com base em como foram atendidos os clientes que pediram cardápio, preço ou disponibilidade.</p></div>`;
+  const nf=Math.max(1,R.pediu-R.fechou),pc=(a,b)=>b?Math.round(a/b*100):0,med=R.respN?Math.round(R.respSoma/R.respN):null;
+  const it=[
+   {n:R.semPergunta,de:nf,t:'Termine o cardápio ou o preço com uma pergunta de fechamento',por:'Sem pergunta, o cliente lê, agradece e some. Com uma pergunta ("qual opção separamos?"), ele precisa escolher.',k:'rot_cardapio'},
+   {n:R.semFollow,de:R.sumiu,t:'Retome quem pediu cardápio e não respondeu',por:'Muita gente pede o cardápio, se distrai e esquece. Um lembrete 2 a 3 horas depois e outro no dia seguinte trazem parte desses clientes de volta. O plano de ação já sugere os dois.',k:'rot_follow1',k2:'rot_follow2'},
+   {n:R.lenta,de:R.respN,t:'Responda pedidos de cardápio em até 15 minutos',por:`Tempo médio da primeira resposta: ${med==null?'—':med<60?med+' min':(med/60).toFixed(1).replace('.',',')+' h'}. Quem pede cardápio costuma pedir para mais de uma confeitaria. Deixe o cardápio salvo em Respostas rápidas do WhatsApp Business (por exemplo, atalho /cardapio).`},
+   {n:R.semPasso,de:nf,t:'Diga o próximo passo: data, retirada ou entrega e sinal',por:'Quando a conversa termina sem combinar data e pagamento, a decisão fica para depois, e depois costuma não chegar.',k:'rot_fechamento'},
+   {n:R.semPreco,de:nf,t:'Envie o cardápio já com os valores',por:'Se o preço não vem junto, o cliente precisa perguntar de novo, e muitos não perguntam.'},
+   {n:R.semUrg,de:nf,t:'Mostre que a produção é limitada, quando for verdade',por:'"A produção do dia é limitada" ou "a agenda da semana está quase cheia" ajuda o cliente a decidir agora em vez de deixar para depois.',k:'rot_follow1'},
+   {n:R.perdeu,de:null,t:'Quando não tiver o que pediram, ofereça o que tem',por:'"Não temos" sozinho encerra a conversa. "Hoje não, mas temos…" mantém a venda viva.',k:'rot_nao'}
+  ].map((x,i)=>({...x,w:[1,1,.9,.8,.7,.45,1][i]})).filter(x=>x.n>0&&(x.de==null||pc(x.n,x.de)>=20)).sort((a,b)=>(b.de?pc(b.n,b.de):60)*b.w-(a.de?pc(a.n,a.de):60)*a.w);
+  const msg=k=>`<div style="margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;white-space:pre-wrap">${esc(opTxt(k))}</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn ghost sm" data-act="opo-copiamsg" data-v="${k}">Copiar mensagem</button></div>`;
+  return`<div class="card full"><p class="ph2">Como melhorar o roteiro de vendas</p>
+   <p class="hint" style="margin-top:0">Últimos 30 dias: <b>${R.pediu}</b> conversa${R.pediu===1?'':'s'} pedindo cardápio, preço ou disponibilidade. Fecharam na conversa: <b>${R.fechou}</b> (${pc(R.fechou,R.pediu)}%). Primeira resposta em média: <b>${med==null?'—':med<60?med+' min':(med/60).toFixed(1).replace('.',',')+' h'}</b>.</p>
+   ${it.length?it.map((x,i)=>`<div class="li" style="align-items:flex-start;display:block;padding:12px 0"><div class="t">${i+1}. ${x.t} <span class="badge ${x.de&&pc(x.n,x.de)>=50?'wine':'gold'}">${x.de?`${x.n} de ${x.de} conversas (${pc(x.n,x.de)}%)`:`${x.n} vez${x.n>1?'es':''}`}</span></div><div class="s" style="margin-top:3px">${x.por}</div>${x.k?msg(x.k):''}${x.k2?msg(x.k2):''}</div>`).join(''):'<p class="hint">O atendimento dos pedidos de cardápio está seguindo o roteiro. Continue assim.</p>'}
+   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Roteiro recomendado para quem pede cardápio</summary>
+   ${ROTPASSOS.map(([k,q,d],i)=>`<div class="li" style="display:block;padding:10px 0"><div class="t">${i+1}. ${q}</div><div class="s">${d}</div>${msg(k)}</div>`).join('')}
+   <p class="hint" style="margin-bottom:0">Os textos ficam em Mensagens, onde você pode ajustar. Vale cadastrar os mesmos textos em Respostas rápidas do WhatsApp Business.</p></details></div>`}
 function gOport(){
   const L=opLista(),ab=L.filter(o=>o.status==='aberta');
   const hoje=ab.filter(o=>o.tipo!=='futuro'||(o.prazo||o.quando)<=TODAY);
@@ -1366,6 +1425,7 @@ function gOport(){
    ${fut.length?fut.map(o=>`<div class="li"><div><div class="t">${esc(o.nome)}</div><div class="s">${esc(o.item||'Item indisponível')} · avisar em ${fmtD(o.quando)}</div></div><div style="display:flex;gap:6px"><a class="btn wa sm" target="_blank" rel="noopener" href="${o.tel?waUrl(o.tel,opMsg(o)):waShare(opMsg(o))}">Avisar já</a><button class="btn ghost sm" data-act="opo-desc" data-id="${o.id}" aria-label="Remover ${esc(o.nome)} da lista">×</button></div></div>`).join(''):'<p class="hint" style="margin:0">Ninguém na lista.</p>'}</div>
   <div class="card"><p class="ph2">Onde o atendimento perde vendas</p><p class="hint" style="margin-top:0">Últimos 30 dias, ${perdas.lidas} conversa${perdas.lidas===1?'':'s'} analisada${perdas.lidas===1?'':'s'}.</p>
    ${pl.map(([k,t,dica])=>`<div class="li" style="align-items:flex-start"><div style="min-width:0"><div class="t">${t}</div><div class="s">${dica}</div></div><b class="num" style="font-size:18px;color:${(perdas[k]||0)?'var(--wine)':'var(--muted)'}">${perdas[k]||0}</b></div>`).join('')}</div>
+  ${opRotSug(runs)}
   ${runs.length?`<div class="card full"><div style="display:flex;justify-content:space-between;align-items:center"><p class="ph2" style="margin:0">Análises anteriores</p><button class="btn ghost sm" data-act="opo-limpahist">Limpar histórico</button></div><table class="tbl"><thead><tr><th>Quando</th><th>Período</th><th>Conversas</th><th>Oportunidades novas</th><th>Sem resposta</th><th>Venda perdida na resposta</th></tr></thead><tbody>${runs.slice(0,10).map(r=>`<tr><td>${fmtD(r.d)} ${r.h}</td><td>${fmtD(r.de)} a ${fmtD(r.ate)}${r.modo==='ini'?' (iniciadas)':''}</td><td class="num">${r.lidas}</td><td class="num">${r.novas}</td><td class="num">${r.cont.semresp||0}</td><td class="num">${r.cont.perdeu||0}</td></tr>`).join('')}</tbody></table></div>`:''}
   </div>`}
 
@@ -1395,6 +1455,7 @@ function opAcao(act,id,e){
      catch(x){$('#opImpErr').textContent=x.message}break}
    case'opo-ex':{const keep=[OPOR.slice(),JSON.parse(JSON.stringify(OPRUN))];const tmp=[];OPOR.length=0;importarAnalise(OPEX);tmp.push(...OPOR);OPOR.splice(0,OPOR.length,...keep[0]);Object.assign(OPRUN,keep[1]);LOG.shift();(window.__PL||[]).pop();ui.opEx=tmp;render();break}
    case'opo-exsair':ui.opEx=null;render();break;
+   case'opo-copiamsg':{const bt=e.target.closest('[data-act]'),t=opTxt(bt&&bt.dataset.v);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Mensagem copiada.'),()=>toast('Não foi possível copiar.'));break}
    case'opo-limpahist':if(ui.opEx)break;if(confirm('Apagar o histórico de análises? As oportunidades continuam.')){OPRUN.runs=[];log('Histórico de análises do WhatsApp apagado');keep(render)}break;
    case'opo-ok':case'opo-desc':case'opo-enc':{if(!o)break;if(ui.opEx){toast('No exemplo nada é salvo.');break}
      o.status=act==='opo-ok'?'feita':act==='opo-desc'?'descartada':'encomenda';o.fim=TODAY;
@@ -1403,7 +1464,134 @@ function opAcao(act,id,e){
      else keep(render);break}
   }}
 document.addEventListener('change',e=>{if(e.target.id==='opImpFile'&&e.target.files[0]){const fr=new FileReader();fr.onload=()=>{$('#opImpTxt').value=fr.result};fr.readAsText(e.target.files[0])}});
-
+/* ===================== INSTAGRAM E VENDAS DO DIA ===================== */
+/* Sugestões diárias montadas com os dados do app: agenda com vagas, bolos mais pedidos, produção do dia,
+   datas fortes e perguntas que chegam no WhatsApp. Princípios usados: o que segura a atenção (tempo assistido),
+   o que as pessoas enviam umas às outras por mensagem e conteúdo original (fotos e vídeos próprios). */
+const INSTA={dias:{},seg:{}};
+const IGTAGS='#paixaodoces #confeitariaartesanal #bolodeaniversario #cedralsp #riopreto #saojosedoriopreto';
+const IGWA='(17) 98128-1529';
+const igArt=n=>/^(P[aá]scoa|Black)/i.test(n||'')?'a '+n:'o '+n;
+const IGDIA=['Stories leves e descanso','Carrossel que tira dúvidas','Reels de processo','Carrossel de sabores e prova social','Reels de corte do bolo','Carrossel da agenda do fim de semana','Reels de entrega e bastidores'];
+function igCtx(){
+  const ini=addD(-90),cont={};
+  PED.filter(p=>(p.data||p.criado||'')>=ini&&p.status!=='perdido').forEach(p=>(p.itens||[]).forEach(i=>{const n=String(i.nome||'').trim();if(/bolo/i.test(n))cont[n]=(cont[n]||0)+(+i.qtd||1)}));
+  const bolos=Object.entries(cont).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const vagas=[];for(let i=1;i<=7;i++){const d=addD(i),v=Math.max(0,CFG.cap-lotacao(d));vagas.push({d,v})}
+  const fds=vagas.filter(x=>{const w=dd(x.d).getDay();return(w===5||w===6||w===0)&&x.v>0});
+  const hoje=PED.filter(p=>p.data===TODAY&&['confirmado','producao','pronto'].includes(p.status)).flatMap(p=>(p.itens||[]).map(i=>i.nome)).filter(Boolean);
+  const ontem=PED.filter(p=>p.status==='entregue'&&(p.data===addD(-1)||p.data===TODAY));
+  let camp=null;try{camp=(campanhas()||[]).find(c=>c.dias<=30)||null}catch(e){}
+  const perg={};(OPRUN.runs||[]).filter(r=>r.d>=addD(-30)&&r.perg).forEach(r=>Object.keys(r.perg).forEach(k=>perg[k]=(perg[k]||0)+r.perg[k]));
+  const ig30=PED.filter(p=>p.origem==='Instagram'&&(p.criado||p.data||'')>=addD(-30)).length;
+  return{bolos,b1:bolos[0]||'o bolo mais pedido da casa',b2:bolos[1]||'',vagas,fds,livres:vagas.reduce((s,x)=>s+x.v,0),hoje:[...new Set(hoje)],ontem,camp,perg,ig30,w:dd(TODAY).getDay()}}
+const IGPERG={kg:['preço por kg e tamanho','Quanto custa o kg e quantas pessoas serve'],pronta:['pronta entrega','O que tem a pronta entrega hoje'],sabores:['sabores','Quais sabores vocês fazem'],entrega:['entrega e taxa','Vocês entregam? Qual a taxa'],prazo:['antecedência','Com quanto tempo de antecedência preciso encomendar'],preco:['preços','Quanto custa'],cardapio:['cardápio','Me manda o cardápio']};
+/* biblioteca de ideias: fmt, objetivo, dias da semana preferidos (0=dom), condição, roteiro e legenda */
+const IGIDEIAS=[
+ {id:'corte',fmt:'Reels',obj:'Alcance e seguidores',dias:[4,2],t:c=>`O corte do ${c.b1}`,
+  rot:c=>['0 a 2 s: a faca já entrando no bolo, câmera parada e bem perto. Nada de logo ou apresentação no começo.','2 a 8 s: a fatia saindo devagar, mostrando as camadas e o recheio.','8 a 12 s: a fatia no prato, de lado, com luz natural de janela.','Texto na tela, curto: "Quantas fatias você comeria?"','Duração total: até 15 segundos. Áudio original ou música baixa.'],
+  leg:c=>`${c.b1}. Massa fofinha, recheio generoso e acabamento feito à mão, do jeito que a Paixão Doces faz cada encomenda.\n\nEnvie para quem merece um bolo assim no próximo aniversário.\n\nEncomendas pelo WhatsApp ${IGWA} ou pelo link da bio.`},
+ {id:'zero',fmt:'Reels',obj:'Alcance',dias:[2,6],t:()=>'Do zero ao bolo pronto em 20 segundos',
+  rot:()=>['0 a 2 s: o bolo pronto primeiro (o final no começo segura quem está rolando a tela).','Depois, cortes rápidos de 1 segundo: massa, forno, recheio, cobertura, decoração.','Fim: o bolo de novo, agora com a mão colocando o último detalhe.','Texto na tela: "Quanto tempo você acha que leva?"','Grave tudo com o celular apoiado, sempre do mesmo ângulo.'],
+  leg:()=>`Cada bolo da Paixão Doces passa por horas de cuidado antes de chegar à sua festa. Sem pressa e sem atalhos.\n\nQual etapa você mais gostou de ver?\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'kg',fmt:'Carrossel',obj:'Venda (responde dúvida do WhatsApp)',dias:[1],t:()=>'Quantas pessoas serve cada tamanho de bolo',
+  rot:()=>['Capa: foto bonita de um bolo inteiro + título "Qual tamanho de bolo eu preciso?"','Slide 2: tabela simples com os seus tamanhos e quantas fatias cada um serve (preencha com os números da casa).','Slide 3: dica de quanto pedir a mais quando tem criança ou doces na mesa.','Slide 4: antecedência mínima para encomendar.','Slide 5: "Salve este post para a próxima festa" + WhatsApp.'],
+  leg:()=>`A dúvida que mais recebemos: qual tamanho de bolo encomendar? Montamos este guia para facilitar.\n\nSalve para consultar na próxima festa e envie para quem está organizando um aniversário.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'erros',fmt:'Reels',obj:'Alcance e venda',dias:[1,3],t:()=>'3 erros ao encomendar o bolo de aniversário',
+  rot:()=>['0 a 2 s: você olhando para a câmera: "Não cometa estes 3 erros na hora de encomendar o bolo."','Erro 1: encomendar em cima da hora (mostre a agenda cheia).','Erro 2: errar o tamanho (mostre um bolo pequeno ao lado de um grande).','Erro 3: transportar de qualquer jeito (mostre a caixa e o jeito certo de levar).','Fim: "Quer acertar nos três? Chama no WhatsApp."'],
+  leg:()=>`Antecedência, tamanho certo e transporte cuidadoso: três detalhes que fazem toda a diferença no dia da festa.\n\nEnvie para quem vai fazer aniversário em breve.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'sabores',fmt:'Carrossel',obj:'Venda',dias:[3],t:c=>'Os sabores mais pedidos',
+  rot:c=>['Capa: "Os sabores mais pedidos na Paixão Doces".',...(c.bolos.slice(0,4).length?c.bolos.slice(0,4).map((b,i)=>`Slide ${i+2}: ${b}, foto da fatia e uma frase sobre o sabor.`):['Slides 2 a 5: um sabor por slide, com foto da fatia.']),'Último slide: "Qual seria o seu?" + WhatsApp para encomendas.'],
+  leg:c=>`Estes são os sabores que mais saíram nos últimos meses${c.bolos.length?`, com ${c.b1} na frente`:''}.\n\nConte nos comentários qual seria o seu e marque quem divide bolo com você.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'agenda',fmt:'Carrossel',obj:'Venda',dias:[5,4],cond:c=>c.fds.length>0,t:c=>'Agenda do fim de semana',
+  rot:c=>['Capa: foto de bolo + "Ainda dá tempo para o fim de semana".',`Slide 2: os dias com vaga: ${c.fds.map(x=>wd(x.d)+' '+fmtD(x.d)).join(', ')}.`,'Slide 3: 2 ou 3 sabores que dá para fazer nesse prazo.','Slide 4: como encomendar (WhatsApp, sinal de 50% via Pix).'],
+  leg:c=>`Ainda temos datas disponíveis para este fim de semana: ${c.fds.map(x=>wd(x.d)+' '+fmtD(x.d)).join(', ')}. A produção é limitada e a agenda fecha por ordem de pedido.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'semvagas',fmt:'Carrossel',obj:'Venda antecipada',dias:[5,4],cond:c=>c.fds.length===0,t:()=>'Agenda cheia: garanta a próxima data',
+  rot:()=>['Capa: "Agenda do fim de semana fechada".','Slide 2: agradecimento pela confiança, com fotos de bolos da semana.','Slide 3: "Já estamos reservando as próximas datas".','Slide 4: como reservar com antecedência.'],
+  leg:()=>`Agradecemos a confiança: a agenda deste fim de semana está completa. Já estamos reservando as próximas datas.\n\nVai ter aniversário nas próximas semanas? Garanta a sua data pelo WhatsApp ${IGWA}.`},
+ {id:'prova',fmt:'Carrossel',obj:'Confiança e venda',dias:[3,6],t:()=>'O que os clientes estão dizendo',
+  rot:()=>['Capa: foto de um bolo entregue + "O que dizem de nós".','Slides 2 a 5: prints de mensagens de clientes (com autorização e sem mostrar o número), cada um ao lado da foto do bolo.','Último slide: "Agradecemos cada mensagem" + WhatsApp.'],
+  leg:()=>`Nada nos deixa mais felizes do que mensagens assim depois da festa. Agradecemos a cada cliente que confia na Paixão Doces para celebrar.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'asmr',fmt:'Reels',obj:'Alcance',dias:[4,2],t:()=>'O recheio sendo espalhado (som real)',
+  rot:()=>['Close bem de perto, câmera parada.','O som da espátula e do recheio é o protagonista: sem música.','Até 12 segundos, um único movimento contínuo.','Texto na tela: "Som que dá fome".'],
+  leg:()=>`Recheio generoso, do jeito que tem que ser.\n\nEnvie para quem está com vontade de bolo hoje.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'quem',fmt:'Reels',obj:'Seguidores',dias:[6,0],t:()=>'Quem faz os seus bolos',
+  rot:()=>['0 a 2 s: você na cozinha, olhando para a câmera: "Prazer, eu sou quem faz os seus bolos."','Mostre as mãos trabalhando, a cozinha limpa e organizada.','Conte em uma frase por que começou a Paixão Doces.','Fim: "Me segue para ver o que sai do forno esta semana."'],
+  leg:()=>`Por trás de cada bolo da Paixão Doces tem uma história e muito cuidado. Agradecemos a quem acompanha a gente por aqui.\n\nSiga o perfil para ver o que sai do forno toda semana.`},
+ {id:'conserva',fmt:'Carrossel',obj:'Salvamentos e envios',dias:[1,0],t:()=>'Como conservar e transportar o seu bolo',
+  rot:()=>['Capa: "Seu bolo chegou. E agora?"','Slide 2: geladeira ou temperatura ambiente, por quanto tempo.','Slide 3: como transportar no carro (base reta, ar-condicionado).','Slide 4: quanto tempo antes de servir tirar da geladeira.','Slide 5: "Salve e envie para quem vai buscar o bolo".'],
+  leg:()=>`Guia rápido para o seu bolo chegar perfeito à mesa.\n\nSalve este post e envie para quem vai buscar o bolo da festa.`},
+ {id:'antesdepois',fmt:'Reels',obj:'Alcance',dias:[6,2],t:()=>'Antes e depois da decoração',
+  rot:()=>['0 a 1 s: o bolo liso, sem decoração.','Transição no movimento da mão para o bolo decorado.','Mostre os detalhes de perto por 3 a 4 segundos.','Texto: "Qual versão você escolheria?"'],
+  leg:()=>`Do bolo liso ao bolo da festa: cada detalhe é feito à mão.\n\nQual versão você escolheria? Encomendas pelo WhatsApp ${IGWA}.`},
+ {id:'entrega',fmt:'Reels',obj:'Confiança',dias:[6],cond:c=>c.ontem.length>0,t:()=>'A entrega da semana',
+  rot:()=>['Peça ao cliente (com autorização) o vídeo do momento do parabéns ou da abertura da caixa.','Comece pelo momento da emoção, depois mostre o bolo de perto.','Termine com o logo e o texto "Agradecemos por celebrar com a gente".'],
+  leg:()=>`Ver o bolo chegando à festa é a melhor parte do nosso trabalho. Agradecemos por celebrar com a Paixão Doces.\n\nEncomendas pelo WhatsApp ${IGWA}.`},
+ {id:'campanha',fmt:'Carrossel',obj:'Venda (data forte)',dias:[1,2,3,4,5,6],cond:c=>c.camp&&c.camp.dias<=30,prio:true,t:c=>`${c.camp.n}: ${c.camp.fase.t.toLowerCase()}`,
+  rot:c=>[`Capa: "${c.camp.n}" com foto do produto da data.`,`Slide 2: o que vocês fazem para ${igArt(c.camp.n)} (${String(c.camp.foco||'bolos e presentes').replace(/\.\s*$/,'')}).`,'Slide 3: prazo para encomendar e vagas por dia.','Slide 4: como encomendar.'],
+  leg:c=>`${c.camp.n} está chegando, faltam ${c.camp.dias} dia${c.camp.dias===1?'':'s'}. ${c.camp.dias<=14?'As vagas por dia são limitadas e a agenda fecha por ordem de pedido.':'Já estamos aceitando encomendas.'}\n\nGaranta a sua pelo WhatsApp ${IGWA}.`}
+];
+function igEscolhe(c){
+  const doy=Math.floor((dd(TODAY)-new Date(dd(TODAY).getFullYear(),0,0))/864e5);
+  if(c.w===0)return null;
+  const camp=IGIDEIAS.find(x=>x.prio&&x.cond(c));
+  if(camp&&(c.camp.dias<=14?c.w%2===1:c.w===1))return camp;
+  const ok=IGIDEIAS.filter(x=>!x.prio&&(!x.cond||x.cond(c)));
+  const dia=ok.filter(x=>x.dias.includes(c.w));const pool=dia.length?dia:ok;
+  return pool[(doy+c.w)%pool.length]}
+function igStories(c){
+  const s=[];
+  s.push(c.hoje.length?{t:'Bastidor da produção de hoje',d:`Vídeo curto da produção: ${c.hoje.slice(0,3).join(', ')}. Sem mostrar nome de cliente. Texto: "Saindo hoje da cozinha da Paixão Doces".`}:{t:'Bastidor da cozinha',d:'Vídeo de 10 segundos de qualquer etapa do dia (massa, recheio, embalagem). Texto: "Bom dia da cozinha da Paixão Doces".'});
+  const en=[['Enquete','"Bolo de chocolate ou bolo de frutas?" Quem votar recebe o cardápio por mensagem (responda cada voto no direct).'],['Caixinha de perguntas','"Pergunte o que quiser sobre bolos e encomendas." Responda as melhores nos stories de amanhã.'],['Quiz','"Quanto tempo leva um bolo decorado?" com 3 opções. Revele a resposta no story seguinte.'],['Controle deslizante','"Quanto você ama bolo de ninho?" Agradeça quem participou no direct.']];
+  const e=en[dd(TODAY).getDate()%en.length];s.push({t:e[0],d:e[1]});
+  s.push(c.ontem.length?{t:'Prova social',d:`Compartilhe a foto ou o story de um cliente da entrega de ontem ou de hoje (${c.ontem.length} entrega${c.ontem.length>1?'s':''}), com autorização. Texto: "Agradecemos por celebrar com a gente".`}:{t:'Prova social',d:'Print de uma mensagem de cliente elogiando (sem nome nem número) com a foto do bolo.'});
+  if(c.camp&&c.camp.dias<=21)s.push({t:`Chamada para ${igArt(c.camp.n)}`,d:`"Faltam ${c.camp.dias} dias para ${igArt(c.camp.n)}. Encomendas abertas, vagas limitadas por dia." + figurinha de link para o WhatsApp.`});
+  else if(c.fds.length)s.push({t:'Vagas do fim de semana',d:`"Ainda temos vagas para ${c.fds.map(x=>wd(x.d)+' '+fmtD(x.d)).join(', ')}." + figurinha de link para o WhatsApp. Publique de manhã e repita à noite.`});
+  else s.push({t:'Chamada para encomendas',d:'"Agenda da próxima semana aberta. Garanta a sua data." + figurinha de link para o WhatsApp.'});
+  return s}
+function igVendas(c){
+  const a=[];
+  if(c.fds.length)a.push(`<b>Bolos para o fim de semana:</b> ainda há ${c.fds.reduce((s,x)=>s+x.v,0)} vaga(s) (${c.fds.map(x=>wd(x.d)+' '+fmtD(x.d)+': '+x.v).join(', ')}). Divulgue nos stories e envie mensagem para quem pediu cardápio esta semana e não fechou.`);
+  else if(c.livres===0)a.push('<b>Agenda dos próximos 7 dias cheia.</b> Foque em reservar as próximas semanas e considere um valor de urgência para encaixes.');
+  if(c.camp)a.push(`<b>${esc(c.camp.n)} em ${c.camp.dias} dia${c.camp.dias===1?'':'s'} (fase ${esc(c.camp.fase.t)}):</b> ${esc(c.camp.fase.a)}`);
+  const op=OPOR.filter(o=>o.status==='aberta'&&['semfechar','esfriou','perdeu'].includes(o.tipo)).length;
+  if(op)a.push(`<b>${op} cliente${op>1?'s':''} pediram cardápio ou preço e não fecharam.</b> Mande a retomada pronta em Oportunidades; quem já perguntou compra mais fácil que um seguidor novo.`);
+  const pk=Object.entries(c.perg).sort((x,y)=>y[1]-x[1]).filter(x=>IGPERG[x[0]])[0];
+  if(pk)a.push(`<b>Pergunta que mais chega no WhatsApp: ${IGPERG[pk[0]][0]}</b> (${pk[1]} vez${pk[1]>1?'es':''} em 30 dias). Responda de uma vez num destaque fixo do perfil e num carrossel; isso poupa conversa e já qualifica o cliente.`);
+  a.push(`<b>Encomendas vindas do Instagram nos últimos 30 dias: ${c.ig30}.</b> Ao lançar encomenda, preencha a origem: é assim que o app mostra se o Instagram está trazendo venda.`);
+  return a}
+function gInsta(){
+  const c=igCtx(),id=igEscolhe(c),st=igStories(c),v=igVendas(c),dia=INSTA.dias[TODAY]||{};
+  const chk=[['post','Publicação do dia feita'],['stories','Stories do dia (3 ou mais)'],['resp','Respondi comentários e direct em até 1 hora'],['local','Interagi com 10 perfis locais (buffets, decoradoras, salões de festa, escolas)'],['pedi','Pedi aos clientes de ontem para marcar o perfil da Paixão Doces nos stories']];
+  let seq=0;for(let i=0;i<60;i++){const d=addD(-i),x=INSTA.dias[d];if(x&&(x.post||x.stories))seq++;else if(i>0)break}
+  const segs=Object.keys(INSTA.seg||{}).sort().slice(-12);
+  const seg7=segs.length>1?INSTA.seg[segs[segs.length-1]]-INSTA.seg[segs.find(d=>d>=addD(-7))||segs[0]]:null;
+  const cp=t=>`<button class="btn ghost sm" data-act="ig-copia" data-v="${esc(encodeURIComponent(t))}">Copiar</button>`;
+  return`<div class="kpis" style="margin-bottom:16px"><div class="kpi"><b class="num">${seq}</b><span>Dias seguidos postando</span></div><div class="kpi"><b class="num">${segs.length?INSTA.seg[segs[segs.length-1]]:'—'}</b><span>Seguidores (último registro)</span></div><div class="kpi"><b class="num">${seg7==null?'—':(seg7>=0?'+':'')+seg7}</b><span>Seguidores em 7 dias</span></div><div class="kpi"><b class="num">${c.ig30}</b><span>Encomendas do Instagram, 30 dias</span></div></div>
+  <div class="pg">
+  <div class="card full"><p class="ph2">Publicação de hoje · ${wd(TODAY)} ${fmtD(TODAY)}</p>
+   ${id?`<div class="t" style="font-size:16px;font-weight:700;margin:4px 0">${esc(id.t(c))} <span class="badge wine">${id.fmt}</span> <span class="badge gold">${id.obj}</span></div>
+   <p class="ph2" style="margin:12px 0 4px;font-size:13px">Roteiro</p><ol style="margin:0;padding-left:20px;line-height:1.6">${id.rot(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+   <p class="ph2" style="margin:12px 0 4px;font-size:13px">Legenda pronta</p><div style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;font-size:13.5px">${esc(id.leg(c)+'\n\n'+IGTAGS)}</div><div style="margin-top:6px">${cp(id.leg(c)+'\n\n'+IGTAGS)}</div>
+   <p class="hint" style="margin-bottom:0">Ritmo da semana: ${IGDIA.map((x,i)=>`<b>${['dom','seg','ter','qua','qui','sex','sáb'][i]}</b> ${x.toLowerCase()}`).join(' · ')}.</p>`
+   :`<p style="margin:4px 0">Domingo é dia de descanso do feed. Faça só os stories e responda as mensagens.</p>`}</div>
+  <div class="card"><p class="ph2">Stories de hoje</p>${st.map((s,i)=>`<div class="li" style="display:block"><div class="t">${i+1}. ${esc(s.t)}</div><div class="s">${esc(s.d)}</div></div>`).join('')}</div>
+  <div class="card"><p class="ph2">Vender mais bolos hoje</p>${v.map(x=>`<div class="li" style="display:block"><div class="s" style="color:var(--ink)">${x}</div></div>`).join('')}</div>
+  <div class="card"><p class="ph2">Checklist de hoje</p>${chk.map(([k,t])=>`<label class="li" style="cursor:pointer;justify-content:flex-start;gap:10px"><input type="checkbox" data-igchk="${k}" ${dia[k]?'checked':''}> <span>${t}</span></label>`).join('')}
+   <div class="f" style="margin-top:10px"><label for="igSeg">Seguidores hoje (veja no perfil)</label><div style="display:flex;gap:8px"><input id="igSeg" type="number" min="0" inputmode="numeric" value="${INSTA.seg&&INSTA.seg[TODAY]!=null?INSTA.seg[TODAY]:''}" placeholder="Ex.: 1250"><button class="btn sm" data-act="ig-seg">Salvar</button></div></div></div>
+  <div class="card"><p class="ph2">Como o Instagram decide quem vê</p>
+   <div class="li" style="display:block"><div class="t">Tempo assistido</div><div class="s">Os 2 primeiros segundos decidem. Comece pelo momento mais bonito (o corte, a calda, o bolo pronto), nunca pela logo.</div></div>
+   <div class="li" style="display:block"><div class="t">Envios por mensagem</div><div class="s">Quando alguém manda o seu post para um amigo, o alcance cresce para quem ainda não segue. Peça: "Envie para quem merece um bolo assim".</div></div>
+   <div class="li" style="display:block"><div class="t">Carrossel e Reels</div><div class="s">Carrossel rende mais que foto única; Reels é o que mais leva a conta a quem não segue. Reels curtos, de até 15 a 30 segundos.</div></div>
+   <div class="li" style="display:block"><div class="t">Só conteúdo próprio</div><div class="s">Contas que repostam conteúdo dos outros deixam de ser recomendadas. Use fotos e vídeos da sua cozinha e dos seus bolos.</div></div>
+   <div class="li" style="display:block"><div class="t">Horário</div><div class="s">Veja em Painel profissional > Público os horários em que seus seguidores estão ativos e publique um pouco antes. Agendar não atrapalha o alcance.</div></div></div>
+  </div>`}
+function igAcao(act,e){
+  const bt=e.target.closest('[data-act]');
+  if(act==='ig-copia'){const t=decodeURIComponent(bt.dataset.v||'');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Legenda copiada.'),()=>toast('Não foi possível copiar.'));return}
+  if(act==='ig-seg'){const v=parseInt(($('#igSeg')||{}).value,10);if(!(v>=0)){toast('Digite o número de seguidores.');return}INSTA.seg=INSTA.seg||{};INSTA.seg[TODAY]=v;log(`Seguidores do Instagram registrados: ${v}`);keep(render);toast('Seguidores salvos.');return}}
+document.addEventListener('change',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.igchk;if(!k)return;INSTA.dias=INSTA.dias||{};const d=INSTA.dias[TODAY]=INSTA.dias[TODAY]||{};d[k]=e.target.checked;
+  const lim=addD(-120);Object.keys(INSTA.dias).forEach(x=>{if(x<lim)delete INSTA.dias[x]});keep(render)});
 /* ===================== PÁGINAS NOVAS ===================== */
 const GT=[['hoje','Painel','Visão geral','Painel do dia','O que fazer hoje: ações recomendadas, produção, entregas, compras e relacionamento.'],
  ['orc','Orçamentos','Operação','Orçamentos','Monte a proposta, emita o PDF e envie pelo WhatsApp. Acompanhe validade e retorno de cada cliente.'],
@@ -1417,6 +1605,7 @@ const GT=[['hoje','Painel','Visão geral','Painel do dia','O que fazer hoje: aç
  ['oport','Oportunidades','Relacionamento','Oportunidades do WhatsApp','Conversas lidas no WhatsApp Web: quem ficou sem resposta, quem pediu cardápio ou preço e não fechou, e o plano de ação do dia com a mensagem pronta.'],
  ['clientes','Clientes','Relacionamento','Clientes e recontato','Cadastro, histórico de compras, quem sumiu, indicações e datas comemorativas chegando.'],
  ['msgs','Mensagens','Relacionamento','Mensagens prontas','Os textos de WhatsApp usados em todo o app. Ajuste o tom e eles mudam em todos os botões.'],
+ ['insta','Instagram do dia','Crescimento','Instagram e vendas do dia','Todo dia: a publicação, os stories e as ações para ganhar seguidores e aumentar as encomendas de bolos, montados com a agenda, os bolos mais pedidos e as perguntas do WhatsApp.'],
  ['estrategia','Estratégia','Crescimento','Estratégia e resultados','Metas, funil de orçamentos, produtos que mais lucram, origem dos clientes e campanhas.'],
  ['indic','Indicadores','Crescimento','Indicadores do negócio','Os números que mostram a saúde da confeitaria: resultado, custos, clientes, operação e estoque, cada um com a faixa saudável.'],
  ['metas','Metas','Crescimento','Metas e indicadores','Metas sugeridas a partir do seu histórico, do ritmo do mês e do que ainda dá para fazer para chegar lá.'],
@@ -1440,7 +1629,7 @@ function renderGestao(){
   const nav=fams.map(f=>{const its=GT.filter(g=>g[2]===f);if(f==='Visão geral')return its.map(btn).join('');
    const open=ui.nav[f]!==undefined?ui.nav[f]:f===curF,bd=!open&&f==='Operação'&&alerta?`<span class="n">${alerta}</span>`:'';
    return`<div class="fam${f===curF?' cur':''}"><button class="fh${open?' open':''}" data-act="fam" data-v="${esc(f)}" aria-expanded="${open}"><span>${f}</span>${bd}<i class="chev" aria-hidden="true"></i></button><div class="fi"${open?'':' hidden'}>${its.map(btn).join('')}</div></div>`}).join('');
-  const fn={oport:gOport,hoje:gHoje,enc:gEnc,vendas:gVendas,prod:gProducao,entregas:gEntregas,cal:gCal,clientes:gClientes,prog:gProgramacao,orc:gOrcamentos,estrategia:gEstrategia,indic:gIndicadores,metas:gMetas,caixa:gCaixa,itens:gItens,taxas:gTaxas,msgs:gMsgs,rel:gRel,fiscal:gFiscal,auditoria:gAuditoria,config:gConfig}[cur[0]];
+  const fn={insta:gInsta,oport:gOport,hoje:gHoje,enc:gEnc,vendas:gVendas,prod:gProducao,entregas:gEntregas,cal:gCal,clientes:gClientes,prog:gProgramacao,orc:gOrcamentos,estrategia:gEstrategia,indic:gIndicadores,metas:gMetas,caixa:gCaixa,itens:gItens,taxas:gTaxas,msgs:gMsgs,rel:gRel,fiscal:gFiscal,auditoria:gAuditoria,config:gConfig}[cur[0]];
   const head=`<div class="pagehead"><div class="eb">${cur[2]}</div><h2>${cur[3]}</h2><div class="desc">${cur[4]}</div></div>`;
   const dt=dd(TODAY).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   $('#gestao').innerHTML=`<div class="app"><aside class="sidebar"><div class="sb-brand"><img class="sb-logo" src="${LOGO.full}" alt="Paixão Doces, confeitaria artesanal"><div class="sub">Gestão de encomendas</div></div><button class="sb-search" data-act="cmdk" type="button">Buscar ou ir para… <kbd>Ctrl K</kbd></button><nav class="nav" aria-label="Seções">${nav}</nav><div class="sb-foot">${syncHTML()}${userChip()}</div></aside><main class="main${changed?' anim':''}">${head}${fn()}</main>${['hoje','orc','enc'].includes(ui.gTab)?`<button class="fab" data-act="orc-novo" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>${ui.gTab==='enc'?'Nova encomenda':'Novo orçamento'}</span></button>`:''}<nav class="dock" aria-label="Navegação principal">${DOCK.map(([k,l,ic])=>`<button data-act="${k==='menu'?'menu':'gtab'}" data-v="${k}" class="${ui.gTab===k?'on':''}">${ic}<span>${l}</span></button>`).join('')}</nav></div>`;
@@ -1759,11 +1948,11 @@ async function saveFile(nome,data,tipo){
   catch(e){toast('Não foi possível baixar aqui.')}
 }
 const download=saveFile;
-function backupJSON(){return JSON.stringify({v:1,PED,CAD,DESPF,COMPRAS,PERDAS,VENDAS,OPS,GOALS,MSG,PIX,LINKS,CFG,TX,META,FISC,MAT,INT,PROD,DATAS,LOG,OPOR,OPRUN},null,1)}
+function backupJSON(){return JSON.stringify({v:1,PED,CAD,DESPF,COMPRAS,PERDAS,VENDAS,OPS,GOALS,MSG,PIX,LINKS,CFG,TX,META,FISC,MAT,INT,PROD,DATAS,LOG,OPOR,OPRUN,INSTA},null,1)}
 function restoreJSON(txt){
   const d=JSON.parse(txt);if(!d||d.v!==1)throw new Error('formato');
   const rep=(a,b)=>{a.splice(0,a.length,...b)};
-  rep(PED,d.PED);rep(DESPF,d.DESPF);rep(COMPRAS,d.COMPRAS);rep(PERDAS,d.PERDAS);rep(VENDAS,d.VENDAS||[]);rep(OPS,d.OPS||[]);Object.keys(GOALS).forEach(k=>delete GOALS[k]);Object.assign(GOALS,d.GOALS||{});rep(MAT,d.MAT);rep(INT,d.INT);rep(PROD,d.PROD);rep(DATAS,d.DATAS);rep(OPOR,d.OPOR||[]);Object.keys(OPRUN).forEach(k=>delete OPRUN[k]);Object.assign(OPRUN,d.OPRUN||{runs:[]});
+  rep(PED,d.PED);rep(DESPF,d.DESPF);rep(COMPRAS,d.COMPRAS);rep(PERDAS,d.PERDAS);rep(VENDAS,d.VENDAS||[]);rep(OPS,d.OPS||[]);Object.keys(GOALS).forEach(k=>delete GOALS[k]);Object.assign(GOALS,d.GOALS||{});rep(MAT,d.MAT);rep(INT,d.INT);rep(PROD,d.PROD);rep(DATAS,d.DATAS);rep(OPOR,d.OPOR||[]);Object.keys(OPRUN).forEach(k=>delete OPRUN[k]);Object.assign(OPRUN,d.OPRUN||{runs:[]});Object.keys(INSTA).forEach(k=>delete INSTA[k]);Object.assign(INSTA,d.INSTA||{dias:{},seg:{}});
   Object.keys(CAD).forEach(k=>delete CAD[k]);Object.assign(CAD,d.CAD);Object.assign(MSG,d.MSG);Object.assign(PIX,d.PIX);Object.assign(LINKS,d.LINKS||{});Object.assign(CFG,d.CFG);Object.assign(TX,d.TX);Object.assign(FISC,d.FISC);META=d.META;
 }
 
@@ -2499,6 +2688,7 @@ const keep=fn=>{const s=window.scrollY;setTimeout(()=>{fn();window.scrollTo(0,s)
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,v=a.dataset.v,id=a.dataset.id;
   if(act.startsWith('opo-')){opAcao(act,id,e);return}
+  if(act.startsWith('ig-')){igAcao(act,e);return}
   switch(act){
    case'gtab':closeModal();ui.gTab=v;{const g=GT.find(x=>x[0]===v);if(g)ui.nav[g[2]]=true}render();window.scrollTo(0,0);break;
    case'fam':{const cur=GT.find(x=>x[0]===ui.gTab)[2],open=ui.nav[v]!==undefined?ui.nav[v]:v===cur;ui.nav[v]=!open;render();break}
@@ -2693,9 +2883,9 @@ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 /* ====== VERSÃO REAL: login, Firestore, offline, registro de alterações, editor de itens ====== */
 const FBCFG={apiKey:"AIzaSyB8Jzbrtyw5i2WDH3DN27kTK12A0q8lHOo",authDomain:"paixao-doces-gestao.firebaseapp.com",projectId:"paixao-doces-gestao",storageBucket:"paixao-doces-gestao.firebasestorage.app",messagingSenderId:"587152975428",appId:"1:587152975428:web:4112e7a7a4b2880ffd7e11"};
-const KARR=['PED','DESPF','COMPRAS','PERDAS','VENDAS','OPS','MAT','INT','PROD','DATAS','OPOR'],KOBJ=['CAD','GOALS','MSG','PIX','LINKS','CFG','TX','FISC','OPRUN'],KALL=[...KARR,...KOBJ,'META'];
-const KLAB={PED:'Encomendas',CAD:'Clientes',DESPF:'Despesas fixas',COMPRAS:'Compras',PERDAS:'Perdas',VENDAS:'Entradas em dinheiro',OPS:'Produção',GOALS:'Metas',MSG:'Mensagens',PIX:'Chave Pix',LINKS:'Links',CFG:'Configurações',TX:'Taxa de entrega',META:'Meta do mês',FISC:'Controle fiscal',MAT:'Matéria-prima',INT:'Intermediários',PROD:'Produtos',DATAS:'Datas',OPOR:'Oportunidades do WhatsApp',OPRUN:'Análises do WhatsApp'};
-const REFS={PED,DESPF,COMPRAS,PERDAS,VENDAS,OPS,MAT,INT,PROD,DATAS,CAD,GOALS,MSG,PIX,LINKS,CFG,TX,FISC,OPOR,OPRUN};
+const KARR=['PED','DESPF','COMPRAS','PERDAS','VENDAS','OPS','MAT','INT','PROD','DATAS','OPOR'],KOBJ=['CAD','GOALS','MSG','PIX','LINKS','CFG','TX','FISC','OPRUN','INSTA'],KALL=[...KARR,...KOBJ,'META'];
+const KLAB={PED:'Encomendas',CAD:'Clientes',DESPF:'Despesas fixas',COMPRAS:'Compras',PERDAS:'Perdas',VENDAS:'Entradas em dinheiro',OPS:'Produção',GOALS:'Metas',MSG:'Mensagens',PIX:'Chave Pix',LINKS:'Links',CFG:'Configurações',TX:'Taxa de entrega',META:'Meta do mês',FISC:'Controle fiscal',MAT:'Matéria-prima',INT:'Intermediários',PROD:'Produtos',DATAS:'Datas',OPOR:'Oportunidades do WhatsApp',OPRUN:'Análises do WhatsApp',INSTA:'Instagram do dia'};
+const REFS={PED,DESPF,COMPRAS,PERDAS,VENDAS,OPS,MAT,INT,PROD,DATAS,CAD,GOALS,MSG,PIX,LINKS,CFG,TX,FISC,OPOR,OPRUN,INSTA};
 const gk=k=>k==='META'?META:REFS[k];
 const R_={user:null,db:null,auth:null,ready:false,last:{},known:{},inflight:0,err:'',pend:false,aud:[],unsub:[],timer:null,pl:[],online:navigator.onLine};
 const ser=k=>JSON.stringify(gk(k));
