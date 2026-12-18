@@ -2023,7 +2023,31 @@ function openItem(t,id){
     <div class="f" style="margin-top:10px"><label for="pPreco">Preço de venda (R$)</label><input id="pPreco" type="number" step="0.5" value="${it.preco}"></div>
     ${it.tipo==='encomenda'?'<p class="hint">Em itens sob encomenda, este valor é o preço de partida. O valor final é combinado com o cliente no WhatsApp.</p>':''}`;
   }
-  openModal(esc(it.nome),b,`<button class="btn ghost" data-act="close">Fechar</button><button class="btn ghost" data-act="ie-edit" data-t="${t}" data-id="${id}" type="button">Editar cadastro</button>${t==='i'?`<button class="btn" data-act="lote" data-id="${id}">Registrar lote</button>`:''}${t==='m'?`<button class="btn" data-act="salvar-mat" data-id="${id}">Salvar</button>`:''}${t==='p'?`<button class="btn" data-act="salvar-prod" data-id="${id}">Salvar</button>`:''}`);
+  openModal(esc(it.nome),b,`<button class="btn ghost" data-act="close">Fechar</button><button class="btn ghost" data-act="ie-edit" data-t="${t}" data-id="${id}" type="button">Editar cadastro</button>${t==='i'||t==='p'?`<button class="btn ghost" data-act="sc-open" data-t="${t}" data-id="${id}" type="button">Calcular proporção</button><button class="btn ghost" data-act="dup-item" data-t="${t}" data-id="${id}" type="button">Duplicar</button>`:''}${t==='i'?`<button class="btn" data-act="lote" data-id="${id}">Registrar lote</button>`:''}${t==='m'?`<button class="btn" data-act="salvar-mat" data-id="${id}">Salvar</button>`:''}${t==='p'?`<button class="btn" data-act="salvar-prod" data-id="${id}">Salvar</button>`:''}`);
+}
+function scCalc(t,id,f){
+  const it=t==='i'?inter(id):prod(id),raw={};
+  it.receita.forEach(([r,q])=>expand(r,q*f,raw));
+  const cost=it.receita.reduce((s,[r,q])=>s+refCost(r,q*f),0);
+  const L=it.receita.map(([r,q])=>`<div class="sumline"><span>${esc(refName(r))}</span><b>${num(q*f,q*f<10?1:0)} ${refUn(r)}</b></div>`).join('');
+  const M=Object.entries(raw).map(([k,q])=>{const m=mat(k);return m?`<div class="sumline"><span>${esc(m.nome)}</span><b>${num(q,q<10?1:0)} ${m.un}</b></div>`:''}).join('');
+  return`<p class="ph2">Receita ajustada</p>${L}<div class="sumline" style="border-top:1px dashed var(--line);margin-top:6px;padding-top:6px"><span>Custo dos ingredientes</span><b>${brl(cost)}</b></div>${it.receita.some(([r])=>r.startsWith('i:'))?`<p class="ph2">Matéria-prima total (já abrindo massas e recheios)</p>${M}`:''}`;
+}
+function scOpen(t,id){
+  const it=t==='i'?inter(id):prod(id);ui.sc={t,id};
+  const body=t==='i'
+   ?`<p style="margin-top:0">A receita cadastrada rende <b>${num(it.rend)} g</b>. Informe quanto precisa fazer e os ingredientes são reduzidos (ou aumentados) na mesma proporção.</p><div class="f"><label for="scQ">Quanto preciso fazer (g)</label><input id="scQ" inputmode="decimal" value="${it.rend}" autocomplete="off"></div><div class="seg2">${[.25,.5,.75,1,2].map(v=>`<button type="button" data-act="sc-chip" data-v="${v*it.rend}">${v===1?'Receita inteira':v>1?v+'x':v*100+'%'}</button>`).join('')}</div>`
+   :`<p style="margin-top:0">A ficha técnica é de <b>1 unidade</b>. Informe a quantidade (aceita fração, como 0,5 para metade) e os ingredientes são ajustados na mesma proporção.</p><div class="f"><label for="scQ">Quantidade a produzir</label><input id="scQ" inputmode="decimal" value="1" autocomplete="off"></div><div class="seg2">${[['¼',.25],['½',.5],['1',1],['2',2],['3',3]].map(([l,v])=>`<button type="button" data-act="sc-chip" data-v="${v}">${l}</button>`).join('')}</div>`;
+  openModal('Calcular proporção: '+esc(it.nome),body+'<div id="scOut"></div>',`<button class="btn ghost" data-act="close">Fechar</button>${t==='i'?'<button class="btn" data-act="sc-prog" type="button">Programar essa produção</button>':''}`);
+  scUp();
+}
+const scF=()=>{const it=ui.sc.t==='i'?inter(ui.sc.id):prod(ui.sc.id),v=Number(String($('#scQ').value).replace(',','.'))||0;return ui.sc.t==='i'?v/it.rend:v};
+function scUp(){const f=scF(),o=$('#scOut');if(o)o.innerHTML=f>0?scCalc(ui.sc.t,ui.sc.id,f):'<p class="hint">Informe uma quantidade maior que zero.</p>'}
+document.addEventListener('input',e=>{if(e.target.id==='scQ'&&ui.sc)scUp()});
+function dupItem(t,id){
+  const o=t==='i'?inter(id):prod(id);if(!o)return;
+  const c=JSON.parse(JSON.stringify(o));c.id=uid();c.nome=o.nome+' (cópia)';c.estoque=0;delete c.foto;delete c.fotoKB;delete c.val;if(t==='p'){c.livre&&delete c.livre;if(c.delivery)delete c.delivery}
+  (t==='i'?INT:PROD).push(c);log('Item duplicado: '+o.nome);closeModal();render();toast('Cópia criada. Ajuste o nome e a receita.');openIE(t,c.id);
 }
 function compress(file,cb){
   const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{
@@ -2688,6 +2712,10 @@ document.addEventListener('click',e=>{
   else if(k==='grp-send'){grpEnviado(false)}
   else if(k==='grp-both'){grpEnviado(true)}
   else if(k==='ie-code'){porCodigo(($('#ieCode')||{}).value)}
+  else if(k==='dup-item'){dupItem(a.dataset.t,a.dataset.id)}
+  else if(k==='sc-open'){closeModal();scOpen(a.dataset.t,a.dataset.id)}
+  else if(k==='sc-chip'){$('#scQ').value=String(Number(Number(a.dataset.v).toFixed(2))).replace('.',',');scUp()}
+  else if(k==='sc-prog'){const f=scF();if(!(f>0)){toast('Informe a quantidade.');return}const it=inter(ui.sc.id);OPS.push({id:uid(),tipo:'i',ref:ui.sc.id,qtd:Number(f.toFixed(3)),data:TODAY,obs:'Ajustado para '+num(f*it.rend)+' g',status:'planejada',criado:TODAY});log('Produção programada (proporção)');closeModal();render();toast('Produção programada para hoje. Ajuste a data em Programação, se precisar.')}
   else if(k==='ie-edit'){const t=a.dataset.t,id=a.dataset.id;closeModal();openIE(t,id)}
   else if(k==='ie-save'){saveIE()}
   else if(k==='ie-radd'){const first=IE.t==='p'&&INT.length&&!MAT.length?'i:'+INT[0].id:MAT.length?'m:'+MAT[0].id:'';if(!first){toast('Cadastre uma matéria-prima antes.');return}IE.re.push([first,'']);ieRecipe()}
