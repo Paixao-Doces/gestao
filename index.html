@@ -33,7 +33,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Leitor Paixão Doces v2 para WhatsApp Web.
    Só lê. Não envia nada, não cria elementos na página do WhatsApp, não grava nada no navegador
    e não deixa variáveis globais. O painel abre numa janela separada. */
-var V='2.0',W=window,D=document;
+var V='2.1',W=window,D=document;
 function safe(fn){return function(){try{var r=fn.apply(this,arguments);if(r&&r.then)r.then(null,function(){});return r}catch(e){}}}
 var pop;
 try{pop=W.open('','pdLeitorPaixaoDoces','popup=yes,width=410,height=780,left='+Math.max(0,(screen.availWidth||1400)-430)+',top=30')}catch(e){pop=null}
@@ -86,9 +86,14 @@ function readMsgs(){
     var box=x.closest('.message-out')?'nos':x.closest('.message-in')?'cli':null;
     var idEl=x.closest('[data-id]'),id=idEl?idEl.getAttribute('data-id'):'';
     if(!box&&id)box=/^true_/.test(id)?'nos':/^false_/.test(id)?'cli':null;
-    var t=x.querySelector('.selectable-text');t=(t?t.innerText:x.innerText)||'';t=t.replace(/\s+\n/g,'\n').trim();
+    var t=x.querySelector('.selectable-text');t=(t&&t.innerText)||x.innerText||x.textContent||'';
+    if(!t.trim()){var cx=x.closest('[data-id]')||x.parentElement;t=cx?(cx.innerText||''):''}
+    t=t.replace(/\s+\n/g,'\n').replace(/\n?\d{1,2}:\d{2}(\s*[ap]\.?\s*m\.?)?\s*$/i,'').trim();
     var k=id||info.d+info.h+t.slice(0,40);if(seen[k])return;seen[k]=1;
     out.push({d:info.d,h:info.h,de:box||'?',autor:info.autor,t:t.slice(0,600),id:id})});
+  var tit=norm(headerTitle()),td=tit.replace(/\D/g,'');
+  out.forEach(function(m){if(m.de!=='?')return;var a=norm(m.autor),ad=a.replace(/\D/g,'');
+    if(a&&(a===tit||(td.length>=8&&ad.length>=8&&td.slice(-8)===ad.slice(-8))))m.de='cli'});
   return out}
 function telFrom(nome,msgs){
   if(/^\+?[\d\s().-]{10,}$/.test(nome))return nome.replace(/\D/g,'');
@@ -101,7 +106,7 @@ function alerta(){
   for(var i=0;i<ds.length;i++){var t=ds[i].innerText||'';if(/banid|bloquead|temporariamente|suspens|desconect|reconect|n[aã]o est[aá] conectad|termos|spam|restri|banned|suspended|logged out/i.test(t))return t.slice(0,160)}
   if(!pane())return'A lista de conversas não está visível (WhatsApp desconectado, recarregando ou numa tela diferente).';
   return''}
-function grupoAberto(ms){var a={};ms.forEach(function(m){if(m.de==='cli')a[m.autor]=1});var n=Object.keys(a).length;return n>1||(/,/.test(headerSub())&&n!==1)}
+function grupoAberto(ms){var a={},t={};ms.forEach(function(m){if(m.de==='cli')a[m.autor]=1;t[norm(m.autor)]=1});var n=Object.keys(a).length;return n>1||Object.keys(t).length>2||(/,/.test(headerSub())&&n!==1)}
 function iniciouEm(msgs,topo,de,ate){var ini=null;
   for(var i=0;i<msgs.length;i++){var prev=msgs[i-1];var gap=prev?(new Date(msgs[i].d+'T12:00:00')-new Date(prev.d+'T12:00:00'))/864e5:null;
     if((!prev&&topo)||(gap!=null&&gap>=14)){if(msgs[i].d>=de&&msgs[i].d<=ate)ini=msgs[i].d}}
@@ -168,13 +173,20 @@ function diag(){
    '\n• Primeiras: '+(inf.map(function(i){return(i.nome||'?')+' ('+(i.data?br(i.data):'data ?')+(i.naoLida?', não lida':'')+')'}).join('; ')||'nenhuma')+
    '\n• Conversa aberta: '+(headerTitle()||'nenhuma')+'\n• Mensagens lidas nela: '+ms.length+
    (ms.length?'\n• Última: ['+br(ms[ms.length-1].d)+' '+ms[ms.length-1].h+'] '+(ms[ms.length-1].de==='nos'?'vocês':ms[ms.length-1].de==='cli'?'cliente':'?')+': '+ms[ms.length-1].t.slice(0,60):'');
+  var main=D.getElementById('main');if(main){
+    var q=function(s){return main.querySelectorAll(s).length};
+    var ids=[].slice.call(main.querySelectorAll('[data-id]')).map(function(x){return(x.getAttribute('data-id')||'').slice(0,6)});
+    var aut={};ms.forEach(function(m){aut[m.autor]=1});
+    t+='\n• Técnico: pre='+q('[data-pre-plain-text]')+' in='+q('.message-in')+' out='+q('.message-out')+' data-id='+ids.length+' (true_='+ids.filter(function(s){return s.indexOf('true_')===0}).length+', false_='+ids.filter(function(s){return s.indexOf('false_')===0}).length+')'+
+      ' selectable='+q('.selectable-text')+'\n• Autores: '+Object.keys(aut).join(' | ')+'\n• Direção: cliente='+ms.filter(function(m){return m.de==='cli'}).length+' vocês='+ms.filter(function(m){return m.de==='nos'}).length+' ?='+ms.filter(function(m){return m.de==='?'}).length+
+      '\n• Textos vazios: '+ms.filter(function(m){return!m.t}).length+(ms.length?'\n• Exemplo de texto: "'+(ms[ms.length-1].t||'').slice(0,40)+'"':'')}
   prog(t);S.result={v:1,diag:t}}
 
 /* registro de cada conversa lida */
 function registra(nome,ms,topo,origem){
   var pr=periodo(),de=pr[0],ate=pr[1],ctx=ui.modo.value==='ini'?addDays(de,-15):addDays(de,-3);
-  var c=S.conv[nome]||{nome:nome,msgs:[]},vis={};c.msgs.forEach(function(m){vis[m.d+m.h+m.de+m.t]=1});
-  ms.forEach(function(m){var k=m.d+m.h+m.de+m.t;if(!vis[k]){vis[k]=1;c.msgs.push({d:m.d,h:m.h,de:m.de,t:m.t,id:m.id})}});
+  var c=S.conv[nome]||{nome:nome,msgs:[]},vis={};c.msgs.forEach(function(m){vis[m.d+m.h+m.t]=1});
+  ms.forEach(function(m){var k=m.d+m.h+m.t;if(!vis[k]){vis[k]=1;c.msgs.push({d:m.d,h:m.h,de:m.de,t:m.t,id:m.id,autor:m.autor})}});
   c.msgs.sort(function(a,b){return(a.d+a.h).localeCompare(b.d+b.h)});
   c.tel=c.tel||telFrom(nome,c.msgs);c.topo=c.topo||topo;c.origem=origem;
   var noPer=c.msgs.some(function(m){return m.d>=de&&m.d<=ate});
@@ -183,7 +195,13 @@ function registra(nome,ms,topo,origem){
     if(!ini){var antes=c.msgs.filter(function(m){return m.d<de});c.status=antes.length&&antes[antes.length-1].d>=addDays(de,-14)?'naoini':'incerto'}}
   c.parcial=!c.topo&&c.msgs.length>=12&&c.msgs[0].d>=de;
   c.ctx=ctx;S.conv[nome]=c;return c}
-function montaResultado(){
+function resolveDirecao(){
+  var cont={};Object.keys(S.conv).forEach(function(k){var vis={};(S.conv[k].msgs||[]).forEach(function(m){var a=norm(m.autor);if(a&&!vis[a]){vis[a]=1;cont[a]=(cont[a]||0)+1}})});
+  var own='',max=0;Object.keys(cont).forEach(function(a){if(cont[a]>max){max=cont[a];own=a}});
+  Object.keys(S.conv).forEach(function(k){var c=S.conv[k],tit=norm(c.nome);(c.msgs||[]).forEach(function(m){if(m.de!=='?')return;var a=norm(m.autor);
+    if(max>=2&&a===own)m.de='nos';else if(a===tit)m.de='cli';else{var outros={};c.msgs.forEach(function(x){if(norm(x.autor))outros[norm(x.autor)]=1});var n=Object.keys(outros).length;if(n===2&&own&&outros[own])m.de=a===own?'nos':'cli'}})});
+  return own}
+function montaResultado(){resolveDirecao();
   var pr=periodo(),convs=[],ign={grupo:0,fora:0,naoIni:0};
   Object.keys(S.lista).forEach(function(k){var l=S.lista[k];if(l.naoLida&&!S.conv[k])convs.push({nome:k,tel:telFrom(k,[]),naoLida:true,prevData:l.data,prev:(l.prev||'').slice(0,300),msgs:[]})});
   Object.keys(S.conv).forEach(function(k){var c=S.conv[k];if(c.grupo){ign.grupo++;return}if(c.status==='fora'){ign.fora++;return}if(c.status==='naoini'){ign.naoIni++;return}
@@ -1293,6 +1311,8 @@ function opMsg(o){const nome=(o.nome||'').split(' ')[0];const v={nome:/^\+?\d/.t
 function importarAnalise(txt){
   let d;try{d=typeof txt==='string'?JSON.parse(txt.trim()):txt}catch(e){throw new Error('O texto colado não é um resultado do leitor. Use "Copiar resultado" no WhatsApp Web e cole de novo.')}
   if(!d||!Array.isArray(d.conversas))throw new Error(d&&d.diag?'Isso é o diagnóstico do leitor, não uma análise. Rode "Analisar" e depois copie o resultado.':'O texto colado não é um resultado do leitor.');
+  {let tot=0,sem=0,vaz=0;d.conversas.forEach(c=>(c.msgs||[]).forEach(m=>{tot++;if(m.de!=='cli'&&m.de!=='nos')sem++;if(!String(m.t||'').trim())vaz++}));
+   if(tot&&(sem+vaz)/tot>.5)throw new Error(`O leitor trouxe ${tot} mensagens, mas em ${sem} não identificou quem enviou e em ${vaz} não pegou o texto. Nada foi importado. Atualize o favorito (Instalar o leitor > arraste de novo para a barra, substituindo o antigo) e rode de novo. Se continuar, clique em Diagnóstico no leitor com uma conversa aberta e envie o texto.`)}
   const rid=uid(),cont={semresp:0,perdeu:0,semfechar:0,lancar:0,esfriou:0,futuro:0},fl={semPergunta:0,perdeu:0,indeciso:0,semresp:0},vistos=new Set();let novas=0,atual=0,resolv=0,lidas=0;
   d.conversas.forEach(c=>{const r=classificar(c);if(!r.analisada)return;lidas++;
     const ch=NT(c.nome)+'|'+onlyD(c.tel||'').slice(-8);vistos.add(ch);(r.flags||[]).forEach(f=>{if(fl[f]!=null)fl[f]++});
@@ -1346,7 +1366,7 @@ function gOport(){
    ${fut.length?fut.map(o=>`<div class="li"><div><div class="t">${esc(o.nome)}</div><div class="s">${esc(o.item||'Item indisponível')} · avisar em ${fmtD(o.quando)}</div></div><div style="display:flex;gap:6px"><a class="btn wa sm" target="_blank" rel="noopener" href="${o.tel?waUrl(o.tel,opMsg(o)):waShare(opMsg(o))}">Avisar já</a><button class="btn ghost sm" data-act="opo-desc" data-id="${o.id}" aria-label="Remover ${esc(o.nome)} da lista">×</button></div></div>`).join(''):'<p class="hint" style="margin:0">Ninguém na lista.</p>'}</div>
   <div class="card"><p class="ph2">Onde o atendimento perde vendas</p><p class="hint" style="margin-top:0">Últimos 30 dias, ${perdas.lidas} conversa${perdas.lidas===1?'':'s'} analisada${perdas.lidas===1?'':'s'}.</p>
    ${pl.map(([k,t,dica])=>`<div class="li" style="align-items:flex-start"><div style="min-width:0"><div class="t">${t}</div><div class="s">${dica}</div></div><b class="num" style="font-size:18px;color:${(perdas[k]||0)?'var(--wine)':'var(--muted)'}">${perdas[k]||0}</b></div>`).join('')}</div>
-  ${runs.length?`<div class="card full"><p class="ph2">Análises anteriores</p><table class="tbl"><thead><tr><th>Quando</th><th>Período</th><th>Conversas</th><th>Oportunidades novas</th><th>Sem resposta</th><th>Venda perdida na resposta</th></tr></thead><tbody>${runs.slice(0,10).map(r=>`<tr><td>${fmtD(r.d)} ${r.h}</td><td>${fmtD(r.de)} a ${fmtD(r.ate)}${r.modo==='ini'?' (iniciadas)':''}</td><td class="num">${r.lidas}</td><td class="num">${r.novas}</td><td class="num">${r.cont.semresp||0}</td><td class="num">${r.cont.perdeu||0}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${runs.length?`<div class="card full"><div style="display:flex;justify-content:space-between;align-items:center"><p class="ph2" style="margin:0">Análises anteriores</p><button class="btn ghost sm" data-act="opo-limpahist">Limpar histórico</button></div><table class="tbl"><thead><tr><th>Quando</th><th>Período</th><th>Conversas</th><th>Oportunidades novas</th><th>Sem resposta</th><th>Venda perdida na resposta</th></tr></thead><tbody>${runs.slice(0,10).map(r=>`<tr><td>${fmtD(r.d)} ${r.h}</td><td>${fmtD(r.de)} a ${fmtD(r.ate)}${r.modo==='ini'?' (iniciadas)':''}</td><td class="num">${r.lidas}</td><td class="num">${r.novas}</td><td class="num">${r.cont.semresp||0}</td><td class="num">${r.cont.perdeu||0}</td></tr>`).join('')}</tbody></table></div>`:''}
   </div>`}
 
 function opLeitorModal(){
@@ -1375,6 +1395,7 @@ function opAcao(act,id,e){
      catch(x){$('#opImpErr').textContent=x.message}break}
    case'opo-ex':{const keep=[OPOR.slice(),JSON.parse(JSON.stringify(OPRUN))];const tmp=[];OPOR.length=0;importarAnalise(OPEX);tmp.push(...OPOR);OPOR.splice(0,OPOR.length,...keep[0]);Object.assign(OPRUN,keep[1]);LOG.shift();(window.__PL||[]).pop();ui.opEx=tmp;render();break}
    case'opo-exsair':ui.opEx=null;render();break;
+   case'opo-limpahist':if(ui.opEx)break;if(confirm('Apagar o histórico de análises? As oportunidades continuam.')){OPRUN.runs=[];log('Histórico de análises do WhatsApp apagado');keep(render)}break;
    case'opo-ok':case'opo-desc':case'opo-enc':{if(!o)break;if(ui.opEx){toast('No exemplo nada é salvo.');break}
      o.status=act==='opo-ok'?'feita':act==='opo-desc'?'descartada':'encomenda';o.fim=TODAY;
      log(`Oportunidade do WhatsApp (${o.nome}): ${o.status}`);
